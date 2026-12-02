@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>AUTO-HELP INVEST</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+@font-face{font-family:"Exo 2";font-style:italic;font-weight:800;font-display:swap;src:url("fonts/exo2-italic-800.ttf") format("truetype")}
+:root{
+  --blue:#1a6dff;--blue-d:#0b4fd1;--blue-l:#e8f0ff;--bg:#ffffff;--card:#f4f6fa;--surface:#ffffff;--line:#e4e8ef;
+  --text:#111827;--muted:#7b8494;--ok:#16a34a;--ok-l:#e7f7ee;--warn:#b45309;--warn-l:#fff4e0;--bad:#dc2626;--r:16px;
+  --hdr:#ffffff;--shadow:0 2px 10px rgba(17,24,39,.05);--safe-b:env(safe-area-inset-bottom,0px);
+}
+html.dark{
+  --blue:#3b82ff;--blue-d:#1a6dff;--blue-l:#17284a;--bg:#0f1115;--card:#181b22;--surface:#161920;--line:#262b35;
+  --text:#eef1f6;--muted:#8d96a6;--ok:#22c55e;--ok-l:#11291b;--warn:#f59e0b;--warn-l:#2d2210;--hdr:#12151b;--shadow:none;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+input,select,textarea{font:inherit;color:var(--text)}
+.hidden{display:none!important}
+.hdr{position:sticky;top:0;z-index:20;background:var(--hdr);display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);box-shadow:0 1px 8px rgba(17,40,90,.04)}
+.hdr img{height:40px;width:auto;display:block}
+html.dark .hdr img{filter:brightness(0) invert(1)}
+.brand{font-family:"Exo 2",sans-serif;font-style:italic;font-weight:800;font-size:20px;letter-spacing:.3px;line-height:1}
+.brand b{color:var(--blue)}
+.brand small{display:block;font:600 11.5px/1.2 -apple-system,Roboto,sans-serif;color:var(--muted);letter-spacing:0;margin-top:3px;font-style:normal}
+.page{padding:14px 14px calc(96px + var(--safe-b))}
+.h2{font-size:22px;font-weight:800;margin:6px 0 12px}
+.hero{border-radius:20px;padding:18px;color:#fff;background:linear-gradient(135deg,#1a6dff 0%,#0b4fd1 60%,#0a3aa8 100%);box-shadow:0 10px 26px rgba(26,109,255,.28);position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.08)}
+.hero .l{font-size:13px;opacity:.85;font-weight:600}
+.hero .v{font-size:34px;font-weight:800;margin-top:2px;letter-spacing:-.5px}
+.hero .u{font-size:13px;opacity:.85}
+.hero .row{display:flex;gap:16px;margin-top:12px;font-size:13px}
+.hero .row b{display:block;font-size:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 4px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.stat .k{font-size:12.5px;color:var(--muted);font-weight:600;display:flex;gap:6px;align-items:center}
+.stat .v{font-size:20px;font-weight:800;margin-top:4px}
+.stat .u{font-size:12px;color:var(--muted)}
+.stat.ok .v{color:var(--ok)}
+.sect{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:17px;margin:18px 0 10px}
+.sect button{font-size:14px;color:var(--blue);font-weight:700}
+.list{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
+.ph{position:relative;width:100%;aspect-ratio:16/10;overflow:hidden;background:#1c1c1e}
+.ph img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(20px) saturate(1.08);transform:scale(1.14)}
+.ph img.pic{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1}
+.ph .noph{position:absolute;inset:0;display:grid;place-items:center;color:#8d96a6;font-size:40px}
+.badge{position:absolute;left:10px;top:10px;z-index:2;font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.94);color:#111827}
+.badge.on_sale{background:#1a6dff;color:#fff}.badge.sold{background:#16a34a;color:#fff}.badge.off{background:#6b7280;color:#fff}
+.share{position:absolute;right:10px;top:10px;z-index:2;font-size:13px;font-weight:800;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff}
+.cb{padding:12px 14px 14px}
+.t1{font-size:17px;font-weight:700}.t1 .y{color:var(--muted);font-weight:500}
+.kv{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+.kv div{background:var(--card);border-radius:12px;padding:8px 10px}
+.kv .k{font-size:11.5px;color:var(--muted);font-weight:600}
+.kv .v{font-size:15px;font-weight:800}
+.pf{margin-top:10px;display:flex;justify-content:space-between;align-items:center;background:var(--ok-l);color:var(--ok);border-radius:12px;padding:9px 12px;font-weight:700}
+.pf.neg{background:#fdecec;color:var(--bad)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.line{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.line:last-child{border-bottom:0}
+.line .a{font-weight:700;white-space:nowrap}
+.line .s{font-size:12.5px;color:var(--muted)}
+.pos{color:var(--ok)}.neg{color:var(--bad)}
+.ico{width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;font-size:16px;background:var(--blue-l)}
+.empty{text-align:center;color:var(--muted);padding:40px 20px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--hdr);border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + var(--safe-b))}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--muted);font-weight:600;padding:4px 0}
+.tab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8}
+.tab.on{color:var(--blue)}
+.back{display:inline-flex;gap:6px;align-items:center;color:var(--blue);font-weight:700;margin:2px 0 10px}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:var(--r);background:#1c1c1e}
+.gal::-webkit-scrollbar{display:none}
+.gal .ph{flex:0 0 100%;scroll-snap-align:center}
+.dots{text-align:center;color:var(--muted);font-size:12px;margin:6px 0 2px}
+.pills{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 12px}
+.pill{white-space:nowrap;padding:8px 14px;border-radius:999px;background:var(--card);font-weight:600;font-size:14px;border:1px solid var(--line)}
+.pill.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+label{display:block;font-size:13px;color:var(--muted);font-weight:600;margin:10px 0 6px}
+.inp{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-size:16px;outline:none;-webkit-appearance:none}
+.inp:focus{border-color:var(--blue)}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;padding:14px;border-radius:14px;font-weight:700;font-size:16px;background:var(--blue);color:#fff;margin-top:14px}
+.btn.sec{background:var(--blue-l);color:var(--blue)}
+.btn.dng{background:#fdecec;color:var(--bad)}
+.x{color:var(--bad);font-weight:800;padding:2px 8px}
+.viewas{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.viewas select{flex:1}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + var(--safe-b));background:#111827;color:#fff;padding:10px 16px;border-radius:12px;z-index:60;font-size:14px;max-width:90%}
+.hint{font-size:12.5px;color:var(--muted);margin-top:8px}
+.uah{font-size:12px;color:var(--muted);font-weight:600}
+</style>
+</head>
+<body>
+<header class="hdr">
+  <img src="logo.png" alt="AUTO-HELP">
+  <div class="brand">AUTO-HELP <b>INVEST</b><small id="hi">Кабинет инвестора</small></div>
+</header>
+<main id="view" class="page"><div class="empty">Загрузка…</div></main>
+<nav class="tabs" id="tabs"></nav>
+<script>
+"use strict";
+const tg = window.Telegram && Telegram.WebApp;
+/* API address: ?api=https://host (GitHub Pages build) or same origin when served by the bot at /inv/ */
+const API = (function(){
+  const a = (new URLSearchParams(location.search).get("api")||"").trim().replace(/\/+$/,"");
+  if (/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(a)) return a + "/inv/";
+  if (/\/inv\/?$/.test(location.pathname) && !/github\.io$/.test(location.hostname)) return "";
+  return null;
+})();
+function initData(){
+  if (tg && tg.initData) return tg.initData;
+  const m = location.hash.match(/tgWebAppData=([^&]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+function scheme(){
+  if (tg && tg.colorScheme) return tg.colorScheme;
+  const m = location.hash.match(/tgWebAppColorScheme=(dark|light)/) || location.search.match(/theme=(dark|light)/);
+  return m ? m[1] : "light";
+}
+function applyTheme(){
+  document.documentElement.classList.toggle("dark", scheme()==="dark");
+  if (tg){ try{ const c=getComputedStyle(document.documentElement).getPropertyValue("--hdr").trim(); tg.setHeaderColor(c); tg.setBackgroundColor(getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()); }catch(e){} }
+}
+if (tg){ tg.ready(); tg.expand(); tg.onEvent && tg.onEvent("themeChanged", applyTheme); }
+applyTheme();
+
+const S = {admin:false, me:null, adm:null, tab:"home", car:null, viewAs:"", form:"invest", admTab:"investors", rate:46};
+const $ = s => document.querySelector(s);
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+function usd(c, sign){ if(c==null) return "—"; const v=Math.abs(c)/100; let t=v.toLocaleString("ru-RU",{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).replace(/,/g,"."); return (c<0?"−":(sign&&c>0?"+":""))+"$"+t; }
+function uah(c){ if(c==null) return ""; return "≈ "+Math.round(c/100*S.rate).toLocaleString("ru-RU")+" грн"; }
+function fdate(d){ if(!d) return ""; const [y,m,dd]=d.split("-"); return `${dd}.${m}.${y}`; }
+function toast(t){ const el=document.createElement("div"); el.className="toast"; el.textContent=t; document.body.appendChild(el); setTimeout(()=>el.remove(),2600); }
+function haptic(t){ try{ tg && tg.HapticFeedback.notificationOccurred(t||"success"); }catch(e){} }
+
+async function api(path, body){
+  const opt = {headers:{"X-Init-Data":initData()}};
+  if (body){ opt.method="POST"; opt.headers["Content-Type"]="application/json"; opt.body=JSON.stringify(body); }
+  const r = await fetch(API + path, opt);
+  let j = {}; try{ j = await r.json(); }catch(e){}
+  if (!r.ok || j.ok===false) throw new Error(j.error || (r.status===401?"Откройте кабинет из Telegram":r.status===403?"Доступ только для инвесторов AUTO-HELP":"Ошибка "+r.status));
+  return j;
+}
+
+async function load(){
+  if (API === null){
+    $("#view").innerHTML = `<div class="empty"><div style="font-size:44px">🛠️</div><div style="font-weight:700;margin:8px 0 4px;color:var(--text)">Кабинет пока не подключён к серверу</div>Сервер AUTO-HELP INVEST ещё настраивается. Откройте кабинет позже кнопкой «AUTO-HELP INVEST» в боте @Auto_Help_app.</div>`;
+    $("#tabs").innerHTML=""; return;
+  }
+  try{
+    const j = await api("api/me"+(S.viewAs?"?as="+encodeURIComponent(S.viewAs):""));
+    S.admin=j.admin; S.me=j.me; if (j.me) S.rate=j.me.rate;
+    if (S.admin && !S.adm){ S.adm = await api("api/admin"); }
+    if (!S.me && S.admin && S.tab==="home" && !S.viewAs) S.tab="admin";
+    $("#hi").textContent = S.me && S.me.investor.name ? (S.viewAs?"Просмотр: ":"")+S.me.investor.name : (S.admin?"Администратор":"Кабинет инвестора");
+    render();
+  }catch(e){
+    $("#view").innerHTML = `<div class="empty"><div style="font-size:44px">🔒</div><div style="font-weight:700;margin:8px 0 4px;color:var(--text)">${esc(e.message)}</div>Если вы инвестор, напишите менеджеру AUTO-HELP.</div>`;
+    $("#tabs").innerHTML="";
+  }
+}
+
+const ICONS = {
+  home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
+  cars:'<svg viewBox="0 0 24 24"><path d="M5 16l1.5-5.5A2 2 0 0 1 8.4 9h7.2a2 2 0 0 1 1.9 1.5L19 16"/><rect x="3" y="16" width="18" height="4" rx="1.5"/><circle cx="7" cy="20" r="1"/><circle cx="17" cy="20" r="1"/></svg>',
+  hist:'<svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>',
+  admin:'<svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg>'
+};
+function renderTabs(){
+  const t = [];
+  if (S.me){ t.push(["home","Кабинет"],["cars","Мои авто"],["hist","История"]); }
+  if (S.admin) t.push(["admin","Админ"]);
+  $("#tabs").innerHTML = t.length>1 ? t.map(([k,l])=>`<button class="tab ${S.tab===k&&!S.car?"on":""}" data-tab="${k}">${ICONS[k]}${l}</button>`).join("") : "";
+  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab; S.car=null; render(); scrollTo(0,0);});
+}
+function render(){
+  renderTabs();
+  if (tg && tg.BackButton){ S.car ? tg.BackButton.show() : tg.BackButton.hide(); }
+  if (S.car) return renderCar();
+  ({home:renderHome, cars:renderCars, hist:renderHist, admin:renderAdmin})[S.tab]();
+}
+if (tg && tg.BackButton) tg.BackButton.onClick(()=>{S.car=null; render();});
+
+function viewAsBar(){
+  if (!S.admin || !S.adm) return "";
+  const opts = S.adm.investors.map(i=>`<option value="${i.tg_id}" ${String(S.viewAs)===String(i.tg_id)?"selected":""}>${esc(i.name)}</option>`).join("");
+  return `<div class="viewas"><select class="inp" id="va"><option value="">— мой кабинет —</option>${opts}</select></div>`;
+}
+function bindViewAs(){ const v=$("#va"); if(v) v.onchange=()=>{S.viewAs=v.value; S.car=null; S.tab="home"; load();}; }
+
+function photo(c, i){
+  const src = c.photos && c.photos[i||0] ? API + c.photos[i||0] : null;
+  return src ? `<img class="bg" src="${src}" alt="" loading="lazy"><img class="pic" src="${src}" alt="" loading="lazy">` : `<div class="noph">🚗</div>`;
+}
+function carCard(c){
+  const sold = c.status==="sold";
+  return `<button class="card" data-car="${c.id}" style="text-align:left;width:100%">
+    <div class="ph">${photo(c)}<span class="badge ${c.status}">${esc(c.status_text)}</span><span class="share">${c.share}%</span></div>
+    <div class="cb"><div class="t1">${esc(c.title)} <span class="y">${c.year||""}</span></div>
+      <div class="kv"><div><div class="k">Вложено мной</div><div class="v">${usd(c.my_inv_c)}</div></div>
+      <div><div class="k">Моя доля</div><div class="v">${c.share}%</div></div>
+      <div><div class="k">Расходы (доля)</div><div class="v">${usd(c.my_exp_c)}</div></div></div>
+      ${sold?`<div class="pf ${c.my_profit_c<0?"neg":""}"><span>Моя прибыль</span><span>${usd(c.my_profit_c,true)}</span></div>`:""}
+    </div></button>`;
+}
+function bindCars(){ document.querySelectorAll("[data-car]").forEach(b=>b.onclick=()=>{S.car=+b.dataset.car; render(); scrollTo(0,0);}); }
+
+function renderHome(){
+  const m=S.me, s=m.summary;
+  const active = m.cars.filter(c=>c.status!=="sold");
+  $("#view").innerHTML = `${viewAsBar()}
+   <div class="hero"><div class="l">Вложено всего</div><div class="v">${usd(s.invested_c)}</div><div class="u">${uah(s.invested_c)}</div>
+     <div class="row"><div>В работе<b>${usd(s.in_work_c)}</b></div><div>Авто<b>${m.cars.length}</b></div><div>Продано<b>${m.cars.length-active.length}</b></div></div></div>
+   <div class="grid">
+     <div class="stat"><div class="k">💼 Касса</div><div class="v">${usd(s.cash_c)}</div><div class="u">${uah(s.cash_c)}</div></div>
+     <div class="stat ok"><div class="k">📈 Заработано</div><div class="v">${usd(s.earned_c,true)}</div><div class="u">по проданным авто</div></div>
+     <div class="stat"><div class="k">🔧 Расходы на мою долю</div><div class="v">${usd(s.expenses_c)}</div><div class="u">${uah(s.expenses_c)}</div></div>
+     <div class="stat"><div class="k">💸 Выплачено</div><div class="v">${usd(s.paid_c)}</div><div class="u">${uah(s.paid_c)}</div></div>
+   </div>
+   <div class="sect">Мои авто<button data-tab="cars">Все</button></div>
+   <div class="list">${(active.length?active:m.cars).slice(0,3).map(carCard).join("") || '<div class="empty">Пока нет вложений</div>'}</div>`;
+  document.querySelectorAll("#view [data-tab]").forEach(b=>b.onclick=()=>{S.tab="cars"; render();});
+  bindViewAs(); bindCars();
+}
+function renderCars(){
+  const f = S.carsFilter||"all";
+  const list = S.me.cars.filter(c=>f==="all"||(f==="sold"?c.status==="sold":c.status!=="sold"));
+  $("#view").innerHTML = `<div class="h2">Мои авто</div>
+   <div class="pills">${[["all","Все"],["work","В продаже"],["sold","Продано"]].map(([k,l])=>`<button class="pill ${f===k?"on":""}" data-f="${k}">${l}</button>`).join("")}</div>
+   <div class="list">${list.map(carCard).join("")||'<div class="empty">Нет авто</div>'}</div>`;
+  document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{S.carsFilter=b.dataset.f; renderCars();});
+  bindCars();
+}
+function renderCar(){
+  const c = (S.me && S.me.cars.find(x=>x.id===S.car));
+  if (!c) { S.car=null; return render(); }
+  const sold=c.status==="sold";
+  $("#view").innerHTML = `<button class="back" id="bk">‹ Назад</button>
+   <div class="gal" id="gal">${(c.photos.length?c.photos:[null]).map((p,i)=>`<div class="ph">${photo(c,i)}${i===0?`<span class="badge ${c.status}">${esc(c.status_text)}</span>`:""}</div>`).join("")}</div>
+   ${c.photos.length>1?`<div class="dots" id="dots">1 / ${c.photos.length}</div>`:""}
+   <div class="t1" style="font-size:20px;margin-top:10px">${esc(c.title)} <span class="y">${c.year||""}</span></div>
+   ${c.price_usd&&!sold?`<div class="hint">Цена в каталоге: $${Number(c.price_usd).toLocaleString("ru-RU")}</div>`:""}
+   <div class="kv" style="margin-bottom:12px"><div><div class="k">Вложено мной</div><div class="v">${usd(c.my_inv_c)}</div></div>
+     <div><div class="k">Моя доля</div><div class="v">${c.share}%</div></div>
+     <div><div class="k">Расходы (доля)</div><div class="v">${usd(c.my_exp_c)}</div></div></div>
+   ${sold?`<div class="box"><div class="line"><div>Продано ${fdate(c.sale_date)}</div><div class="a">${usd(c.sale_c)}</div></div>
+     <div class="line"><div>Прибыль по авто</div><div class="a ${c.profit_c<0?"neg":"pos"}">${usd(c.profit_c,true)}</div></div>
+     <div class="line"><div><b>Моя прибыль</b><div class="s">${c.share}% от прибыли</div></div><div class="a ${c.my_profit_c<0?"neg":"pos"}">${usd(c.my_profit_c,true)}</div></div>
+     <div class="line"><div><b>Вернулось в кассу</b><div class="s">вложение + прибыль</div></div><div class="a">${usd(c.my_returned_c)}</div></div></div>`:""}
+   <div class="sect">Расходы по авто</div>
+   <div class="box">${c.expenses.length? c.expenses.map(e=>`<div class="line"><div class="ico">🔧</div><div style="flex:1"><b>${esc(e.category)}</b><div class="s">${fdate(e.date)}${e.comment?" · "+esc(e.comment):""}</div></div><div style="text-align:right"><div class="a">${usd(e.amount_c)}</div><div class="s">моя доля ${usd(e.my_c)}</div></div></div>`).join("")
+      + `<div class="line"><div><b>Итого</b></div><div style="text-align:right"><div class="a">${usd(c.total_exp_c)}</div><div class="s">моя доля ${usd(c.my_exp_c)}</div></div></div>` : '<div class="s">Расходов пока нет</div>'}</div>
+   <div class="sect">Мои вложения</div>
+   <div class="box">${c.my_investments.map(i=>`<div class="line"><div class="ico">💵</div><div style="flex:1"><b>Вложение</b><div class="s">${fdate(i.date)}${i.comment?" · "+esc(i.comment):""}</div></div><div class="a">${usd(i.amount_c)}</div></div>`).join("")}
+     <div class="line"><div class="s">Всего вложено в авто (все инвесторы)</div><div class="a">${usd(c.total_inv_c)}</div></div></div>`;
+  $("#bk").onclick=()=>{S.car=null; render();};
+  const g=$("#gal"), d=$("#dots"); if(g&&d) g.onscroll=()=>{d.textContent=`${Math.round(g.scrollLeft/g.clientWidth)+1} / ${c.photos.length}`;};
+}
+function renderHist(){
+  const h=S.me.history;
+  const ic={invest:"💵",return:"✅",payout:"💸"};
+  $("#view").innerHTML = `<div class="h2">История</div><div class="box">${h.length? h.map(x=>`<div class="line"><div class="ico">${ic[x.type]}</div><div style="flex:1"><b>${esc(x.title)}</b><div class="s">${fdate(x.date)}${x.profit_c!=null?" · прибыль "+usd(x.profit_c,true):""}</div></div><div class="a ${x.amount_c>0?"pos":""}">${usd(x.amount_c,true)}</div></div>`).join("") : '<div class="s">Операций пока нет</div>'}</div>
+   <div class="hint">«Вложение» — ваши деньги в авто. «Возврат» — вложение и прибыль после продажи, попадают в кассу. «Выплата» — деньги, выданные вам из кассы.</div>`;
+}
+
+/* ---------------- admin ---------------- */
+function renderAdmin(){
+  const a=S.adm; if(!a){ $("#view").innerHTML='<div class="empty">Загрузка…</div>'; return; }
+  const tabs=[["investors","Инвесторы"],["cars","Авто"],["add","Внести"]];
+  let body="";
+  if (S.admTab==="investors"){
+    body = (a.investors.length? a.investors.map(i=>`<div class="card"><div class="cb">
+       <div style="display:flex;justify-content:space-between;align-items:center"><div class="t1">${esc(i.name)}</div><span class="uah">ID ${i.tg_id}</span></div>
+       <div class="kv"><div><div class="k">Вложено</div><div class="v">${usd(i.invested_c)}</div></div><div><div class="k">Касса</div><div class="v">${usd(i.cash_c)}</div></div><div><div class="k">Заработано</div><div class="v pos">${usd(i.earned_c,true)}</div></div></div>
+       <div style="display:flex;gap:8px"><button class="btn sec" data-as="${i.tg_id}">Открыть кабинет</button><button class="btn dng" style="width:auto;padding:14px 16px" data-del="${i.tg_id}">Удалить</button></div>
+       </div></div>`).join("") : '<div class="empty">Инвесторов пока нет — добавьте во вкладке «Внести»</div>');
+  } else if (S.admTab==="cars"){
+    body = a.cars.length? a.cars.map(c=>`<div class="card"><div class="ph">${photo(c)}<span class="badge ${c.status}">${esc(c.status_text)}</span></div><div class="cb">
+      <div class="t1">${esc(c.title)} <span class="y">${c.year||""} · №${c.id}</span></div>
+      <div class="kv"><div><div class="k">Вложено</div><div class="v">${usd(c.total_inv_c)}</div></div><div><div class="k">Расходы</div><div class="v">${usd(c.total_exp_c)}</div></div><div><div class="k">${c.sale_c!=null?"Прибыль":"Продажа"}</div><div class="v ${c.profit_c<0?"neg":"pos"}">${c.sale_c!=null?usd(c.profit_c,true):"—"}</div></div></div>
+      <div class="box" style="margin:10px 0 0">${c.investors.map(i=>`<div class="line"><div><b>${esc(i.name)}</b><div class="s">${i.share}% · расходы ${usd(i.exp_c)}${i.profit_c!=null?" · прибыль "+usd(i.profit_c,true):""}</div></div><div class="a">${usd(i.inv_c)}</div></div>`).join("")||'<div class="s">Нет вложений</div>'}</div>
+      <details style="margin-top:8px"><summary class="s">Операции (удалить ошибочную)</summary>${[...c.investments,...c.expenses].map(o=>`<div class="line"><div class="s">${fdate(o.date)} · ${o.kind==="investment"?"Вложение "+esc((a.investors.find(i=>i.tg_id===o.tg_id)||{}).name||o.tg_id):esc(o.category)} ${esc(o.comment)}</div><div><span class="a">${usd(o.amount_c)}</span><button class="x" data-op="${o.kind}:${o.id}">✕</button></div></div>`).join("")}</details>
+      ${c.sale_c!=null?`<button class="btn dng" data-unsale="${c.id}">Отменить продажу</button>`:`<button class="btn sec" data-sell="${c.id}">Отметить проданным</button>`}
+      </div></div>`).join("") : '<div class="empty">Пока нет авто с вложениями</div>';
+    if (a.payouts.length) body += `<div class="sect">Выплаты</div><div class="box">${a.payouts.map(p=>`<div class="line"><div class="s">${fdate(p.date)} · ${esc((a.investors.find(i=>i.tg_id===p.tg_id)||{}).name||p.tg_id)} ${esc(p.comment)}</div><div><span class="a">${usd(p.amount_c)}</span><button class="x" data-op="payout:${p.id}">✕</button></div></div>`).join("")}</div>`;
+  } else body = adminForm();
+  $("#view").innerHTML = `<div class="h2">Админ</div><div class="pills">${tabs.map(([k,l])=>`<button class="pill ${S.admTab===k?"on":""}" data-at="${k}">${l}</button>`).join("")}</div><div class="list">${body}</div>`;
+  document.querySelectorAll("[data-at]").forEach(b=>b.onclick=()=>{S.admTab=b.dataset.at; renderAdmin();});
+  document.querySelectorAll("[data-as]").forEach(b=>b.onclick=()=>{S.viewAs=b.dataset.as; S.tab="home"; load();});
+  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>confirmDo("Удалить инвестора?",()=>act("investor_del",{tg_id:b.dataset.del})));
+  document.querySelectorAll("[data-op]").forEach(b=>b.onclick=()=>{const [kind,id]=b.dataset.op.split(":"); confirmDo("Удалить операцию?",()=>act("delete_op",{kind,id}));});
+  document.querySelectorAll("[data-unsale]").forEach(b=>b.onclick=()=>confirmDo("Отменить продажу?",()=>act("unsale",{car_id:b.dataset.unsale})));
+  document.querySelectorAll("[data-sell]").forEach(b=>b.onclick=()=>{S.admTab="add"; S.form="sale"; S.preCar=b.dataset.sell; renderAdmin();});
+  bindForm();
+}
+function confirmDo(q, fn){ if (tg && tg.showConfirm) tg.showConfirm(q, ok=>ok&&fn()); else if (confirm(q)) fn(); }
+function carOptions(list, sel){ return list.map(c=>`<option value="${c.id}" ${String(sel)===String(c.id)?"selected":""}>№${c.id} · ${esc(c.title)} ${c.year||""}${c.active===false?" (снято)":""}</option>`).join(""); }
+function invOptions(){ return S.adm.investors.map(i=>`<option value="${i.tg_id}">${esc(i.name)} · ${i.tg_id}</option>`).join(""); }
+function adminForm(){
+  const a=S.adm, f=S.form, today=new Date().toISOString().slice(0,10);
+  const forms=[["invest","Вложение"],["expense","Расход"],["sale","Продажа"],["payout","Выплата"],["investor_add","Инвестор"]];
+  const soldIds = new Set(a.cars.filter(c=>c.sale_c!=null).map(c=>c.id));
+  const date=`<label>Дата</label><input class="inp" type="date" name="date" value="${today}">`;
+  const amount=(l)=>`<label>${l||"Сумма, $"}</label><input class="inp" name="amount" inputmode="decimal" placeholder="например 5000 или 230000 грн">`;
+  let h="";
+  if (f==="invest") h=`<label>Инвестор</label><select class="inp" name="tg_id">${invOptions()}</select><label>Авто из каталога</label><select class="inp" name="car_id">${carOptions(a.catalog.filter(c=>!soldIds.has(c.id)))}</select>${amount()}${date}<label>Комментарий</label><input class="inp" name="comment" placeholder="необязательно">`;
+  if (f==="expense") h=`<label>Авто</label><select class="inp" name="car_id">${carOptions(a.cars.length?a.cars:a.catalog)}</select><label>Категория</label><select class="inp" name="category">${a.categories.map(c=>`<option>${c}</option>`).join("")}</select>${amount()}${date}<label>Комментарий</label><input class="inp" name="comment" placeholder="например: бампер, капот">`;
+  if (f==="sale") h=`<label>Авто</label><select class="inp" name="car_id">${carOptions(a.cars.filter(c=>c.sale_c==null), S.preCar)}</select><label>Цена продажи, $</label><input class="inp" name="price" inputmode="decimal" placeholder="например 12500">${date}<div class="hint">Прибыль = цена продажи − вложения − расходы, делится по долям вложений.</div>`;
+  if (f==="payout") h=`<label>Инвестор</label><select class="inp" name="tg_id">${a.investors.map(i=>`<option value="${i.tg_id}">${esc(i.name)} · касса ${usd(i.cash_c)}</option>`).join("")}</select>${amount("Сумма выплаты, $")}${date}<label>Комментарий</label><input class="inp" name="comment" placeholder="необязательно">`;
+  if (f==="investor_add") h=`<label>Telegram ID</label><input class="inp" name="tg_id" inputmode="numeric" placeholder="например 123456789"><label>Имя</label><input class="inp" name="name" placeholder="Имя Фамилия"><div class="hint">ID инвестор может узнать командой /myid в боте. После добавления у него в боте появится кнопка «💼 AUTO-HELP INVEST» (после /start).</div>`;
+  const need = (f==="invest"||f==="payout") && !a.investors.length;
+  return `<div class="pills">${forms.map(([k,l])=>`<button class="pill ${f===k?"on":""}" data-form="${k}">${l}</button>`).join("")}</div>
+    <form class="box" id="af">${need?'<div class="s">Сначала добавьте инвестора</div>':h}${need?"":'<button class="btn" type="submit">Сохранить</button>'}</form>`;
+}
+function bindForm(){
+  document.querySelectorAll("[data-form]").forEach(b=>b.onclick=()=>{S.form=b.dataset.form; S.preCar=null; renderAdmin();});
+  const fm=$("#af"); if(!fm) return;
+  fm.onsubmit=e=>{e.preventDefault(); const body=Object.fromEntries(new FormData(fm).entries()); act(S.form==="sale"?"sale":S.form, body);};
+}
+async function act(action, body){
+  try{
+    const j = await api("api/admin/"+action, body);
+    S.adm = j; haptic(); toast("✅ "+j.message);
+    const me = await api("api/me"+(S.viewAs?"?as="+S.viewAs:"")); S.me=me.me;
+    renderTabs(); renderAdmin();
+  }catch(e){ haptic("error"); toast("⚠️ "+e.message); }
+}
+load();
+</script>
+</body>
+</html>
