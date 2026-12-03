@@ -191,7 +191,7 @@ if (tg && tg.BackButton) tg.BackButton.onClick(()=>{S.car=null; render();});
 
 function viewAsBar(){
   if (!S.admin || !S.adm) return "";
-  const opts = (S.adm.investors||[]).filter(i=>i.tg_id).map(i=>`<option value="${i.tg_id}" ${String(S.viewAs)===String(i.tg_id)?"selected":""}>${esc(i.name)}${i.username?" · @"+esc(i.username):""}</option>`).join("");
+  const opts = (S.adm.investors||[]).filter(i=>i.tg_id).map(i=>`<option value="${i.tg_id}" ${String(S.viewAs)===String(i.tg_id)?"selected":""}>${esc(i.name)}${i.phone?" · "+esc(i.phone):(i.username?" · @"+esc(i.username):"")}</option>`).join("");
   return `<div class="viewas"><select class="inp" id="va"><option value="">— мой кабинет —</option>${opts}</select></div>`;
 }
 function bindViewAs(){ const v=$("#va"); if(v) v.onchange=()=>{S.viewAs=v.value; S.car=null; S.tab="home"; load();}; }
@@ -279,14 +279,14 @@ function renderAdmin(){
   if (S.admTab==="investors"){
     body = (a.investors.length? a.investors.map(i=>{
       const linked = i.status==="linked" && i.tg_id;
-      const nick = i.username ? "@"+i.username : (i.tg_id ? "ник не указан · ID "+i.tg_id : "ник не указан");
+      const nick = i.phone ? i.phone : (i.username ? "@"+i.username : (i.tg_id ? "телефон не указан · ID "+i.tg_id : "телефон не указан"));
       const st = linked ? "привязан" : "ждёт первого входа";
       return `<div class="card"><div class="cb">
        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="t1">${esc(i.name)}</div><span class="ist ${linked?"linked":"pending"}">${st}</span></div>
        <div class="s" style="margin:4px 0 8px">${esc(nick)}</div>
        <div class="kv"><div><div class="k">Вложено</div><div class="v">${usd(i.invested_c)}</div></div><div><div class="k">Касса</div><div class="v">${usd(i.cash_c)}</div></div><div><div class="k">Заработано</div><div class="v pos">${usd(i.earned_c,true)}</div></div></div>
        <div style="display:flex;gap:8px">${linked?`<button class="btn sec" data-as="${i.tg_id}">Открыть кабинет</button>`:""}<button class="btn dng" style="width:auto;padding:14px 16px" data-del="${i.id}">Удалить</button></div>
-       ${linked?"":'<div class="hint">Доступ откроется, когда человек нажмёт /start в боте @Auto_Help_app или откроет этот кабинет.</div>'}
+       ${linked?"":'<div class="hint">Доступ откроется, когда человек в боте @Auto_Help_app нажмёт /invest и кнопку «Поделиться номером» (тем номером, который вы указали).</div>'}
        </div></div>`;
     }).join("") : '<div class="empty">Инвесторов пока нет — добавьте во вкладке «Внести»</div>');
   } else if (S.admTab==="cars"){
@@ -311,7 +311,7 @@ function renderAdmin(){
 function confirmDo(q, fn){ if (tg && tg.showConfirm) tg.showConfirm(q, ok=>ok&&fn()); else if (confirm(q)) fn(); }
 function carOptions(list, sel){ return list.map(c=>`<option value="${c.id}" ${String(sel)===String(c.id)?"selected":""}>№${c.id} · ${esc(c.title)} ${c.year||""}${c.active===false?" (снято)":""}</option>`).join(""); }
 function linkedInvestors(){ return (S.adm.investors||[]).filter(i=>i.status==="linked" && i.tg_id); }
-function invLabel(i){ return esc(i.name)+(i.username?" · @"+esc(i.username):""); }
+function invLabel(i){ return esc(i.name)+(i.phone?" · "+esc(i.phone):(i.username?" · @"+esc(i.username):"")); }
 function invOptions(){ return linkedInvestors().map(i=>`<option value="${i.tg_id}">${invLabel(i)}</option>`).join(""); }
 function adminForm(){
   const a=S.adm, f=S.form, today=new Date().toISOString().slice(0,10);
@@ -324,10 +324,10 @@ function adminForm(){
   if (f==="expense") h=`<label>Авто</label><select class="inp" name="car_id">${carOptions(a.cars.length?a.cars:a.catalog)}</select><label>Категория</label><select class="inp" name="category">${a.categories.map(c=>`<option>${c}</option>`).join("")}</select>${amount()}${date}<label>Комментарий</label><input class="inp" name="comment" placeholder="например: бампер, капот">`;
   if (f==="sale") h=`<label>Авто</label><select class="inp" name="car_id">${carOptions(a.cars.filter(c=>c.sale_c==null), S.preCar)}</select><label>Цена продажи, $</label><input class="inp" name="price" inputmode="decimal" placeholder="например 12500">${date}<div class="hint">Прибыль = цена продажи − вложения − расходы, делится по долям вложений.</div>`;
   if (f==="payout") h=`<label>Инвестор</label><select class="inp" name="tg_id">${linkedInvestors().map(i=>`<option value="${i.tg_id}">${invLabel(i)} · касса ${usd(i.cash_c)}</option>`).join("")}</select>${amount("Сумма выплаты, $")}${date}<label>Комментарий</label><input class="inp" name="comment" placeholder="необязательно">`;
-  if (f==="investor_add") h=`<label>Ник в Telegram</label><input class="inp" name="username" placeholder="@nickname" autocomplete="off" autocapitalize="off" spellcheck="false"><label>Имя</label><input class="inp" name="name" placeholder="Имя Фамилия"><div class="hint">Ник можно указать с @ или без, регистр не важен. Если человек уже писал боту — доступ откроется сразу. Если нет — кабинет привяжется, когда он нажмёт /start или откроет это приложение. Без ника в Telegram добавить нельзя.</div>`;
+  if (f==="investor_add") h=`<label>Телефон</label><input class="inp" name="phone" placeholder="+380999333222" inputmode="tel" autocomplete="off"><label>Имя</label><input class="inp" name="name" placeholder="Имя Фамилия"><div class="hint">Укажите украинский номер: +380999333222, 0999333222 или 099-933-32-22. Если этот номер уже есть у бота — доступ откроется сразу. Если нет — человек должен в боте @Auto_Help_app нажать /invest и «Поделиться номером».</div>`;
   const need = (f==="invest"||f==="payout") && !linkedInvestors().length;
   return `<div class="pills">${forms.map(([k,l])=>`<button class="pill ${f===k?"on":""}" data-form="${k}">${l}</button>`).join("")}</div>
-    <form class="box" id="af">${need?'<div class="s">Чтобы внести вложение или выплату, нужен инвестор, который уже открыл бота или кабинет (статус «привязан»). Добавить можно во вкладке «Инвестор».</div>':h}${need?"":'<button class="btn" type="submit">Сохранить</button>'}</form>`;
+    <form class="box" id="af">${need?'<div class="s">Чтобы внести вложение или выплату, нужен инвестор со статусом «привязан» (человек уже поделился номером в боте). Добавить можно во вкладке «Инвестор».</div>':h}${need?"":'<button class="btn" type="submit">Сохранить</button>'}</form>`;
 }
 function bindForm(){
   document.querySelectorAll("[data-form]").forEach(b=>b.onclick=()=>{S.form=b.dataset.form; S.preCar=null; renderAdmin();});
