@@ -93,6 +93,9 @@ label{display:block;font-size:13px;color:var(--muted);font-weight:600;margin:10p
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + var(--safe-b));background:#111827;color:#fff;padding:10px 16px;border-radius:12px;z-index:60;font-size:14px;max-width:90%}
 .hint{font-size:12.5px;color:var(--muted);margin-top:8px}
 .uah{font-size:12px;color:var(--muted);font-weight:600}
+.ist{display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.ist.linked{background:var(--ok-l);color:var(--ok)}
+.ist.pending{background:var(--warn-l);color:var(--warn)}
 </style>
 </head>
 <body>
@@ -188,7 +191,7 @@ if (tg && tg.BackButton) tg.BackButton.onClick(()=>{S.car=null; render();});
 
 function viewAsBar(){
   if (!S.admin || !S.adm) return "";
-  const opts = S.adm.investors.map(i=>`<option value="${i.tg_id}" ${String(S.viewAs)===String(i.tg_id)?"selected":""}>${esc(i.name)}</option>`).join("");
+  const opts = (S.adm.investors||[]).filter(i=>i.tg_id).map(i=>`<option value="${i.tg_id}" ${String(S.viewAs)===String(i.tg_id)?"selected":""}>${esc(i.name)}${i.username?" · @"+esc(i.username):""}</option>`).join("");
   return `<div class="viewas"><select class="inp" id="va"><option value="">— мой кабинет —</option>${opts}</select></div>`;
 }
 function bindViewAs(){ const v=$("#va"); if(v) v.onchange=()=>{S.viewAs=v.value; S.car=null; S.tab="home"; load();}; }
@@ -274,11 +277,18 @@ function renderAdmin(){
   const tabs=[["investors","Инвесторы"],["cars","Авто"],["add","Внести"]];
   let body="";
   if (S.admTab==="investors"){
-    body = (a.investors.length? a.investors.map(i=>`<div class="card"><div class="cb">
-       <div style="display:flex;justify-content:space-between;align-items:center"><div class="t1">${esc(i.name)}</div><span class="uah">ID ${i.tg_id}</span></div>
+    body = (a.investors.length? a.investors.map(i=>{
+      const linked = i.status==="linked" && i.tg_id;
+      const nick = i.username ? "@"+i.username : (i.tg_id ? "ник не указан · ID "+i.tg_id : "ник не указан");
+      const st = linked ? "привязан" : "ждёт первого входа";
+      return `<div class="card"><div class="cb">
+       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="t1">${esc(i.name)}</div><span class="ist ${linked?"linked":"pending"}">${st}</span></div>
+       <div class="s" style="margin:4px 0 8px">${esc(nick)}</div>
        <div class="kv"><div><div class="k">Вложено</div><div class="v">${usd(i.invested_c)}</div></div><div><div class="k">Касса</div><div class="v">${usd(i.cash_c)}</div></div><div><div class="k">Заработано</div><div class="v pos">${usd(i.earned_c,true)}</div></div></div>
-       <div style="display:flex;gap:8px"><button class="btn sec" data-as="${i.tg_id}">Открыть кабинет</button><button class="btn dng" style="width:auto;padding:14px 16px" data-del="${i.tg_id}">Удалить</button></div>
-       </div></div>`).join("") : '<div class="empty">Инвесторов пока нет — добавьте во вкладке «Внести»</div>');
+       <div style="display:flex;gap:8px">${linked?`<button class="btn sec" data-as="${i.tg_id}">Открыть кабинет</button>`:""}<button class="btn dng" style="width:auto;padding:14px 16px" data-del="${i.id}">Удалить</button></div>
+       ${linked?"":'<div class="hint">Доступ откроется, когда человек нажмёт /start в боте @Auto_Help_app или откроет этот кабинет.</div>'}
+       </div></div>`;
+    }).join("") : '<div class="empty">Инвесторов пока нет — добавьте во вкладке «Внести»</div>');
   } else if (S.admTab==="cars"){
     body = a.cars.length? a.cars.map(c=>`<div class="card"><div class="ph">${photo(c)}<span class="badge ${c.status}">${esc(c.status_text)}</span></div><div class="cb">
       <div class="t1">${esc(c.title)} <span class="y">${c.year||""} · №${c.id}</span></div>
@@ -292,7 +302,7 @@ function renderAdmin(){
   $("#view").innerHTML = `<div class="h2">Админ</div><div class="pills">${tabs.map(([k,l])=>`<button class="pill ${S.admTab===k?"on":""}" data-at="${k}">${l}</button>`).join("")}</div><div class="list">${body}</div>`;
   document.querySelectorAll("[data-at]").forEach(b=>b.onclick=()=>{S.admTab=b.dataset.at; renderAdmin();});
   document.querySelectorAll("[data-as]").forEach(b=>b.onclick=()=>{S.viewAs=b.dataset.as; S.tab="home"; load();});
-  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>confirmDo("Удалить инвестора?",()=>act("investor_del",{tg_id:b.dataset.del})));
+  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>confirmDo("Удалить инвестора?",()=>act("investor_del",{id:b.dataset.del})));
   document.querySelectorAll("[data-op]").forEach(b=>b.onclick=()=>{const [kind,id]=b.dataset.op.split(":"); confirmDo("Удалить операцию?",()=>act("delete_op",{kind,id}));});
   document.querySelectorAll("[data-unsale]").forEach(b=>b.onclick=()=>confirmDo("Отменить продажу?",()=>act("unsale",{car_id:b.dataset.unsale})));
   document.querySelectorAll("[data-sell]").forEach(b=>b.onclick=()=>{S.admTab="add"; S.form="sale"; S.preCar=b.dataset.sell; renderAdmin();});
@@ -300,7 +310,9 @@ function renderAdmin(){
 }
 function confirmDo(q, fn){ if (tg && tg.showConfirm) tg.showConfirm(q, ok=>ok&&fn()); else if (confirm(q)) fn(); }
 function carOptions(list, sel){ return list.map(c=>`<option value="${c.id}" ${String(sel)===String(c.id)?"selected":""}>№${c.id} · ${esc(c.title)} ${c.year||""}${c.active===false?" (снято)":""}</option>`).join(""); }
-function invOptions(){ return S.adm.investors.map(i=>`<option value="${i.tg_id}">${esc(i.name)} · ${i.tg_id}</option>`).join(""); }
+function linkedInvestors(){ return (S.adm.investors||[]).filter(i=>i.status==="linked" && i.tg_id); }
+function invLabel(i){ return esc(i.name)+(i.username?" · @"+esc(i.username):""); }
+function invOptions(){ return linkedInvestors().map(i=>`<option value="${i.tg_id}">${invLabel(i)}</option>`).join(""); }
 function adminForm(){
   const a=S.adm, f=S.form, today=new Date().toISOString().slice(0,10);
   const forms=[["invest","Вложение"],["expense","Расход"],["sale","Продажа"],["payout","Выплата"],["investor_add","Инвестор"]];
@@ -311,11 +323,11 @@ function adminForm(){
   if (f==="invest") h=`<label>Инвестор</label><select class="inp" name="tg_id">${invOptions()}</select><label>Авто из каталога</label><select class="inp" name="car_id">${carOptions(a.catalog.filter(c=>!soldIds.has(c.id)))}</select>${amount()}${date}<label>Комментарий</label><input class="inp" name="comment" placeholder="необязательно">`;
   if (f==="expense") h=`<label>Авто</label><select class="inp" name="car_id">${carOptions(a.cars.length?a.cars:a.catalog)}</select><label>Категория</label><select class="inp" name="category">${a.categories.map(c=>`<option>${c}</option>`).join("")}</select>${amount()}${date}<label>Комментарий</label><input class="inp" name="comment" placeholder="например: бампер, капот">`;
   if (f==="sale") h=`<label>Авто</label><select class="inp" name="car_id">${carOptions(a.cars.filter(c=>c.sale_c==null), S.preCar)}</select><label>Цена продажи, $</label><input class="inp" name="price" inputmode="decimal" placeholder="например 12500">${date}<div class="hint">Прибыль = цена продажи − вложения − расходы, делится по долям вложений.</div>`;
-  if (f==="payout") h=`<label>Инвестор</label><select class="inp" name="tg_id">${a.investors.map(i=>`<option value="${i.tg_id}">${esc(i.name)} · касса ${usd(i.cash_c)}</option>`).join("")}</select>${amount("Сумма выплаты, $")}${date}<label>Комментарий</label><input class="inp" name="comment" placeholder="необязательно">`;
-  if (f==="investor_add") h=`<label>Telegram ID</label><input class="inp" name="tg_id" inputmode="numeric" placeholder="например 123456789"><label>Имя</label><input class="inp" name="name" placeholder="Имя Фамилия"><div class="hint">ID инвестор может узнать командой /myid в боте. После добавления у него в боте появится кнопка «💼 AUTO-HELP INVEST» (после /start).</div>`;
-  const need = (f==="invest"||f==="payout") && !a.investors.length;
+  if (f==="payout") h=`<label>Инвестор</label><select class="inp" name="tg_id">${linkedInvestors().map(i=>`<option value="${i.tg_id}">${invLabel(i)} · касса ${usd(i.cash_c)}</option>`).join("")}</select>${amount("Сумма выплаты, $")}${date}<label>Комментарий</label><input class="inp" name="comment" placeholder="необязательно">`;
+  if (f==="investor_add") h=`<label>Ник в Telegram</label><input class="inp" name="username" placeholder="@nickname" autocomplete="off" autocapitalize="off" spellcheck="false"><label>Имя</label><input class="inp" name="name" placeholder="Имя Фамилия"><div class="hint">Ник можно указать с @ или без, регистр не важен. Если человек уже писал боту — доступ откроется сразу. Если нет — кабинет привяжется, когда он нажмёт /start или откроет это приложение. Без ника в Telegram добавить нельзя.</div>`;
+  const need = (f==="invest"||f==="payout") && !linkedInvestors().length;
   return `<div class="pills">${forms.map(([k,l])=>`<button class="pill ${f===k?"on":""}" data-form="${k}">${l}</button>`).join("")}</div>
-    <form class="box" id="af">${need?'<div class="s">Сначала добавьте инвестора</div>':h}${need?"":'<button class="btn" type="submit">Сохранить</button>'}</form>`;
+    <form class="box" id="af">${need?'<div class="s">Чтобы внести вложение или выплату, нужен инвестор, который уже открыл бота или кабинет (статус «привязан»). Добавить можно во вкладке «Инвестор».</div>':h}${need?"":'<button class="btn" type="submit">Сохранить</button>'}</form>`;
 }
 function bindForm(){
   document.querySelectorAll("[data-form]").forEach(b=>b.onclick=()=>{S.form=b.dataset.form; S.preCar=null; renderAdmin();});
