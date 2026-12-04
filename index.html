@@ -96,6 +96,14 @@ label{display:block;font-size:13px;color:var(--muted);font-weight:600;margin:10p
 .ist{display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap}
 .ist.linked{background:var(--ok-l);color:var(--ok)}
 .ist.pending{background:var(--warn-l);color:var(--warn)}
+.ist.over{background:#fdecec;color:var(--bad)}
+.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.acts .btn{margin-top:0;padding:11px 12px;font-size:14px;flex:1}
+details.paid{margin-top:16px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:4px 14px 8px}
+details.paid summary{cursor:pointer;font-weight:700;color:var(--muted);padding:10px 0;list-style:none}
+details.paid summary::-webkit-details-marker{display:none}
+details.paid summary::before{content:"▸ ";color:var(--blue)}
+details.paid[open] summary::before{content:"▾ "}
 </style>
 </head>
 <body>
@@ -132,7 +140,7 @@ function applyTheme(){
 if (tg){ tg.ready(); tg.expand(); tg.onEvent && tg.onEvent("themeChanged", applyTheme); }
 applyTheme();
 
-const S = {admin:false, me:null, adm:null, tab:"home", car:null, viewAs:"", form:"invest", admTab:"investors", rate:46};
+const S = {admin:false, me:null, adm:null, tab:"home", car:null, viewAs:"", form:"invest", admTab:"investors", debtSide:"owe", debtForm:null, rate:46};
 const $ = s => document.querySelector(s);
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 function usd(c, sign){ if(c==null) return "—"; const v=Math.abs(c)/100; let t=v.toLocaleString("ru-RU",{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).replace(/,/g,"."); return (c<0?"−":(sign&&c>0?"+":""))+"$"+t; }
@@ -172,22 +180,23 @@ const ICONS = {
   home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
   cars:'<svg viewBox="0 0 24 24"><path d="M5 16l1.5-5.5A2 2 0 0 1 8.4 9h7.2a2 2 0 0 1 1.9 1.5L19 16"/><rect x="3" y="16" width="18" height="4" rx="1.5"/><circle cx="7" cy="20" r="1"/><circle cx="17" cy="20" r="1"/></svg>',
   hist:'<svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>',
-  admin:'<svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg>'
+  admin:'<svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg>',
+  debts:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 6V5a4 4 0 0 1 8 0v1"/><path d="M12 11.5v4"/><circle cx="12" cy="13.5" r=".8" fill="currentColor" stroke="none"/></svg>'
 };
 function renderTabs(){
   const t = [];
   if (S.me){ t.push(["home","Кабинет"],["cars","Мои авто"],["hist","История"]); }
-  if (S.admin) t.push(["admin","Админ"]);
+  if (S.admin) t.push(["admin","Админ"],["debts","Долги"]);
   $("#tabs").innerHTML = t.length>1 ? t.map(([k,l])=>`<button class="tab ${S.tab===k&&!S.car?"on":""}" data-tab="${k}">${ICONS[k]}${l}</button>`).join("") : "";
-  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab; S.car=null; render(); scrollTo(0,0);});
+  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab; S.car=null; S.debtForm=null; render(); scrollTo(0,0);});
 }
 function render(){
   renderTabs();
-  if (tg && tg.BackButton){ S.car ? tg.BackButton.show() : tg.BackButton.hide(); }
+  if (tg && tg.BackButton){ (S.car || (S.tab==="debts" && S.debtForm)) ? tg.BackButton.show() : tg.BackButton.hide(); }
   if (S.car) return renderCar();
-  ({home:renderHome, cars:renderCars, hist:renderHist, admin:renderAdmin})[S.tab]();
+  ({home:renderHome, cars:renderCars, hist:renderHist, admin:renderAdmin, debts:renderDebts})[S.tab]();
 }
-if (tg && tg.BackButton) tg.BackButton.onClick(()=>{S.car=null; render();});
+if (tg && tg.BackButton) tg.BackButton.onClick(()=>{ if(S.debtForm){ S.debtForm=null; render(); } else { S.car=null; render(); } });
 
 function viewAsBar(){
   if (!S.admin || !S.adm) return "";
@@ -271,6 +280,140 @@ function renderHist(){
    <div class="hint">«Вложение» — ваши деньги в авто. «Возврат» — вложение и прибыль после продажи, попадают в кассу. «Выплата» — деньги, выданные вам из кассы.</div>`;
 }
 
+
+/* ---------------- debts (admin only) ---------------- */
+function moneyCur(c, cur, sign){
+  if(c==null) return "—";
+  const v=Math.abs(c)/100;
+  const t=v.toLocaleString("ru-RU",{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).replace(/,/g,".");
+  const n=(c<0?"−":(sign&&c>0?"+":""));
+  return cur==="UAH" ? n+t+" грн" : n+"$"+t;
+}
+function debtAmt(d, which){
+  const c=d[which+"_c"], u=d[which+"_usd_c"];
+  if (d.currency==="USD") return usd(u);
+  return moneyCur(c,"UAH")+" <span class=\"uah\">≈ "+usd(u)+"</span>";
+}
+function isOverdue(d){
+  if (!d.due_date || d.status!=="open") return false;
+  return d.due_date < new Date().toISOString().slice(0,10);
+}
+function debtCard(d){
+  const open=d.status==="open";
+  const pays=(d.payments||[]).map(p=>`<div class="line"><div class="s">${fdate(p.date)} · погашено${p.comment?" · "+esc(p.comment):""}</div><div class="a pos">${moneyCur(p.amount_c,d.currency)}</div></div>`).join("");
+  return `<div class="card"><div class="cb">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+      <div class="t1">${esc(d.name)}</div>
+      ${isOverdue(d)?'<span class="ist over">просрочен</span>':(open?"":'<span class="ist linked">погашен</span>')}
+    </div>
+    <div style="margin:6px 0 4px"><span style="font-size:22px;font-weight:800">${debtAmt(d,"amount")}</span>
+      ${d.original_c!==d.amount_c?`<div class="s">было ${moneyCur(d.original_c,d.currency)}</div>`:""}</div>
+    <div class="s">${fdate(d.date)}${d.due_date?" · срок "+fdate(d.due_date):""}${d.comment?" · "+esc(d.comment):""}</div>
+    ${pays?`<div class="box" style="margin:10px 0 0">${pays}</div>`:""}
+    ${open?`<div class="acts"><button class="btn sec" data-debt-pay="${d.id}">Погасить</button><button class="btn sec" data-debt-edit="${d.id}">Изменить</button><button class="btn dng" data-debt-del="${d.id}">Удалить</button></div>`
+      :`<div class="acts"><button class="btn dng" data-debt-del="${d.id}">Удалить</button></div>`}
+  </div></div>`;
+}
+function debtFormHtml(){
+  const f=S.debtForm||{mode:"add"};
+  const side=S.debtSide||"owe";
+  const d=f.debt||{};
+  const today=new Date().toISOString().slice(0,10);
+  const who=side==="owe"?"Кому должен":"Кто должен";
+  if (f.mode==="pay"){
+    const left=moneyCur(d.amount_c,d.currency);
+    return `<form class="box" id="df">
+      <div class="t1" style="margin-bottom:8px">Погашение: ${esc(d.name)}</div>
+      <div class="s" style="margin-bottom:8px">Остаток ${left}</div>
+      <label>Сумма</label><input class="inp" name="amount" inputmode="decimal" placeholder="${d.currency==="UAH"?"например 5000":"например 100"}" value="">
+      <label>Дата</label><input class="inp" type="date" name="date" value="${today}">
+      <label>Комментарий</label><input class="inp" name="comment" placeholder="необязательно">
+      <input type="hidden" name="id" value="${d.id}">
+      <button class="btn" type="submit">Записать погашение</button>
+      <button class="btn sec" type="button" id="df-settle">Погасить полностью</button>
+      <button class="btn sec" type="button" id="df-cancel">Отмена</button>
+    </form>`;
+  }
+  const cur=d.currency||"USD";
+  const title=f.mode==="edit"?"Изменить долг":"Новый долг";
+  const amountVal=f.mode==="edit"? (d.currency==="UAH"? (d.amount_c/100).toString(): (d.amount_c/100).toString()) : "";
+  return `<form class="box" id="df">
+    <div class="t1" style="margin-bottom:8px">${title}</div>
+    <label>${who}</label><input class="inp" name="name" placeholder="Имя" value="${esc(d.name||"")}" required>
+    <label>Сумма</label><input class="inp" name="amount" inputmode="decimal" placeholder="${cur==="UAH"?"например 23000":"например 500"}" value="${amountVal?String(d.amount_c/100).replace(".",","):""}" ${d.payments&&d.payments.length?"disabled":""}>
+    <label>Валюта</label>
+    <div class="pills" id="df-cur">${[["USD","$ доллары"],["UAH","грн"]].map(([k,l])=>`<button type="button" class="pill ${cur===k?"on":""}" data-cur="${k}">${l}</button>`).join("")}</div>
+    <input type="hidden" name="currency" id="df-currency" value="${cur}">
+    <label>Дата</label><input class="inp" type="date" name="date" value="${d.date||today}">
+    <label>Срок возврата (необязательно)</label><input class="inp" type="date" name="due_date" value="${d.due_date||""}">
+    <label>Комментарий</label><input class="inp" name="comment" placeholder="необязательно" value="${esc(d.comment||"")}">
+    ${f.mode==="edit"?`<input type="hidden" name="id" value="${d.id}">`:""}
+    ${d.payments&&d.payments.length?'<div class="hint">После погашений сумму и валюту менять нельзя — используйте кнопку «Погасить».</div>':""}
+    <button class="btn" type="submit">Сохранить</button>
+    <button class="btn sec" type="button" id="df-cancel">Отмена</button>
+  </form>`;
+}
+function bindDebtForm(){
+  const fm=$("#df"); if(!fm) return;
+  document.querySelectorAll("#df-cur [data-cur]").forEach(b=>b.onclick=()=>{
+    if (S.debtForm && S.debtForm.debt && (S.debtForm.debt.payments||[]).length) return;
+    document.querySelectorAll("#df-cur .pill").forEach(x=>x.classList.toggle("on", x===b));
+    const h=$("#df-currency"); if(h) h.value=b.dataset.cur;
+  });
+  const cancel=$("#df-cancel"); if(cancel) cancel.onclick=()=>{S.debtForm=null; renderDebts();};
+  const settle=$("#df-settle");
+  if (settle) settle.onclick=()=>{
+    const body=Object.fromEntries(new FormData(fm).entries());
+    act("debt_settle", body);
+  };
+  fm.onsubmit=e=>{
+    e.preventDefault();
+    const body=Object.fromEntries(new FormData(fm).entries());
+    const mode=(S.debtForm&&S.debtForm.mode)||"add";
+    body.side=S.debtSide;
+    const action=mode==="pay"?"debt_pay":(mode==="edit"?"debt_edit":"debt_add");
+    act(action, body);
+  };
+}
+function bindDebtCards(){
+  document.querySelectorAll("[data-debt-pay]").forEach(b=>b.onclick=()=>{
+    const d=findDebt(+b.dataset.debtPay); if(!d) return;
+    S.debtForm={mode:"pay", debt:d}; renderDebts(); scrollTo(0,0);
+  });
+  document.querySelectorAll("[data-debt-edit]").forEach(b=>b.onclick=()=>{
+    const d=findDebt(+b.dataset.debtEdit); if(!d) return;
+    S.debtForm={mode:"edit", debt:d}; renderDebts(); scrollTo(0,0);
+  });
+  document.querySelectorAll("[data-debt-del]").forEach(b=>b.onclick=()=>confirmDo("Удалить этот долг?",()=>act("debt_del",{id:b.dataset.debtDel})));
+}
+function findDebt(id){
+  const bag=(S.adm&&S.adm.debts)||{};
+  return (bag.owe||[]).concat(bag.owed||[]).find(x=>x.id===id);
+}
+async function renderDebts(){
+  if (!S.admin){ S.tab="home"; return render(); }
+  if (!S.adm){ try{ S.adm=await api("api/admin"); }catch(e){ $("#view").innerHTML=`<div class="empty">${esc(e.message)}</div>`; return; } }
+  const side=S.debtSide==="owed"?"owed":"owe";
+  const bag=S.adm.debts||{owe:[],owed:[],totals:{owe_c:0,owed_c:0}};
+  const list=bag[side]||[];
+  const open=list.filter(d=>d.status==="open");
+  const paid=list.filter(d=>d.status!=="open");
+  const total=side==="owe"?(bag.totals&&bag.totals.owe_c||0):(bag.totals&&bag.totals.owed_c||0);
+  const heroL=side==="owe"?"Я должен":"Мне должны";
+  let form="";
+  if (S.debtForm) form=debtFormHtml();
+  $("#view").innerHTML = `<div class="h2">Долги</div>
+    <div class="pills">${[["owe","Я должен"],["owed","Мне должны"]].map(([k,l])=>`<button class="pill ${side===k?"on":""}" data-ds="${k}">${l}</button>`).join("")}</div>
+    <div class="hero"><div class="l">${heroL} · открытые</div><div class="v">${usd(total)}</div><div class="u">${uah(total)}</div>
+      <div class="row"><div>Записей<b>${open.length}</b></div><div>Погашено<b>${paid.length}</b></div></div></div>
+    ${form||`<button class="btn" id="debt-add" style="margin:14px 0">+ Добавить</button>`}
+    <div class="list" style="margin-top:12px">${open.map(debtCard).join("")||(S.debtForm?"":'<div class="empty">Открытых долгов нет</div>')}</div>
+    ${paid.length?`<details class="paid"><summary>Погашенные (${paid.length})</summary><div class="list" style="margin:8px 0">${paid.map(debtCard).join("")}</div></details>`:""}`;
+  document.querySelectorAll("[data-ds]").forEach(b=>b.onclick=()=>{S.debtSide=b.dataset.ds; S.debtForm=null; renderDebts();});
+  const add=$("#debt-add"); if(add) add.onclick=()=>{S.debtForm={mode:"add", debt:null}; renderDebts(); scrollTo(0,0);};
+  bindDebtForm(); bindDebtCards();
+}
+
 /* ---------------- admin ---------------- */
 function renderAdmin(){
   const a=S.adm; if(!a){ $("#view").innerHTML='<div class="empty">Загрузка…</div>'; return; }
@@ -339,8 +482,10 @@ async function act(action, body){
     const j = await api("api/admin/"+action, body);
     S.adm = j; haptic(); toast("✅ "+j.message);
     const me = await api("api/me"+(S.viewAs?"?as="+S.viewAs:"")); S.me=me.me;
-    renderTabs(); renderAdmin();
-  }catch(e){ haptic("error"); toast("⚠️ "+e.message); }
+    if (String(action).indexOf("debt_")===0) S.debtForm=null;
+    render();
+    return true;
+  }catch(e){ haptic("error"); toast("⚠️ "+e.message); return false; }
 }
 load();
 </script>
