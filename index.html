@@ -233,15 +233,15 @@ function partnersHint(c){
   if (n<=1) return "";
   const others=n-1;
   const who=others===1?"ещё 1 инвестор":"ещё "+others+" инвестора";
-  return `<div class="s" style="margin-top:8px">В авто ${who} · ваша доля ${c.share}%</div>`;
+  return `<div class="s" style="margin-top:8px">В авто ${who}</div>`;
 }
 function carCard(c){
   const sold = c.status==="sold";
   return `<button class="card" data-car="${c.id}" style="text-align:left;width:100%">
-    <div class="ph">${photo(c)}<span class="badge ${c.status}">${esc(c.status_text)}</span><span class="share">${c.share}%</span></div>
+    <div class="ph">${photo(c)}<span class="badge ${c.status}">${esc(c.status_text)}</span></div>
     <div class="cb"><div class="t1">${esc(c.title)} <span class="y">${c.year||""}</span></div>
       <div class="kv"><div><div class="k">Вложено мной</div><div class="v">${usd(c.my_inv_c)}</div></div>
-      <div><div class="k">Моя доля</div><div class="v">${c.share}%</div></div>
+      <div><div class="k">Моя прибыль</div><div class="v">${c.my_profit_c!=null?usd(c.my_profit_c,true):"—"}</div></div>
       <div><div class="k">Расходы (доля)</div><div class="v">${usd(c.my_exp_c)}</div></div></div>
       ${partnersHint(c)}
       ${sold?`<div class="pf ${c.my_profit_c<0?"neg":""}"><span>Моя прибыль</span><span>${usd(c.my_profit_c,true)}</span></div>`:""}
@@ -286,11 +286,11 @@ function renderCar(){
    ${c.price_usd&&!sold?`<div class="hint">Цена в каталоге: $${Number(c.price_usd).toLocaleString("ru-RU")}</div>`:""}
    ${partnersHint(c)}
    <div class="kv" style="margin-bottom:12px"><div><div class="k">Вложено мной</div><div class="v">${usd(c.my_inv_c)}</div></div>
-     <div><div class="k">Моя доля</div><div class="v">${c.share}%</div></div>
+     <div><div class="k">Моя прибыль</div><div class="v">${c.my_profit_c!=null?usd(c.my_profit_c,true):"—"}</div></div>
      <div><div class="k">Расходы (доля)</div><div class="v">${usd(c.my_exp_c)}</div></div></div>
    ${sold?`<div class="box"><div class="line"><div>Продано ${fdate(c.sale_date)}</div><div class="a">${usd(c.sale_c)}</div></div>
      <div class="line"><div>Прибыль по авто</div><div class="a ${c.profit_c<0?"neg":"pos"}">${usd(c.profit_c,true)}</div></div>
-     <div class="line"><div><b>Моя прибыль</b><div class="s">${c.share}% от прибыли</div></div><div class="a ${c.my_profit_c<0?"neg":"pos"}">${usd(c.my_profit_c,true)}</div></div>
+     <div class="line"><div><b>Моя прибыль</b><div class="s">по моему вложению</div></div><div class="a ${c.my_profit_c<0?"neg":"pos"}">${usd(c.my_profit_c,true)}</div></div>
      <div class="line"><div><b>Вернулось в кассу</b><div class="s">вложение + прибыль</div></div><div class="a">${usd(c.my_returned_c)}</div></div></div>`:""}
    <div class="box"><div class="line"><div class="s">Расходы по авто (всего)</div><div class="a">${usd(c.total_exp_c)}</div></div>
      <div class="line"><div class="s">Моя доля расходов</div><div class="a">${usd(c.my_exp_c)}</div></div></div>
@@ -462,7 +462,7 @@ function renderAdmin(){
     body = `<button class="btn" id="acc-addcar" style="margin:0 0 12px">+ Добавить авто</button>` + (a.cars.length? a.cars.map(c=>`<div class="card"><div class="ph">${photo(c)}<span class="badge ${c.status}">${esc(c.status_text)}</span></div><div class="cb">
       <div class="t1">${esc(c.title)} <span class="y">${c.year||""} · №${c.id}</span></div>
       <div class="kv"><div><div class="k">Вложено</div><div class="v">${usd(c.total_inv_c)}</div></div><div><div class="k">Расходы</div><div class="v">${usd(c.total_exp_c)}</div></div><div><div class="k">${c.sale_c!=null?"Прибыль":"Продажа"}</div><div class="v ${c.profit_c<0?"neg":"pos"}">${c.sale_c!=null?usd(c.profit_c,true):"—"}</div></div></div>
-      <div class="box" style="margin:10px 0 0">${c.investors.map(i=>`<div class="line"><div><b>${esc(i.name)}</b><div class="s">${i.share}% · расходы ${usd(i.exp_c)}${i.profit_c!=null?" · прибыль "+usd(i.profit_c,true):""}</div></div><div class="a">${usd(i.inv_c)}</div></div>`).join("")||'<div class="s">Нет вложений</div>'}</div>
+      <div class="box" style="margin:10px 0 0">${c.investors.map(i=>`<div class="line"><div><b>${esc(i.name)}</b><div class="s">расходы ${usd(i.exp_c)}${i.profit_c!=null?" · прибыль "+usd(i.profit_c,true):""}</div></div><div class="a">${usd(i.inv_c)}</div></div>`).join("")||'<div class="s">Нет вложений</div>'}</div>
       <details style="margin-top:8px"><summary class="s">Операции (удалить ошибочную)</summary>${[...c.investments,...c.expenses].map(o=>`<div class="line"><div class="s">${fdate(o.date)} · ${o.kind==="investment"?"Вложение "+esc((a.investors.find(i=>i.tg_id===o.tg_id)||{}).name||o.tg_id):esc(o.category)} ${esc(o.comment)}</div><div><span class="a">${usd(o.amount_c)}</span><button class="x" data-op="${o.kind}:${o.id}">✕</button></div></div>`).join("")}</details>
       <div class="box" style="margin:10px 0 0"><div class="line"><div class="s">Вложения в авто</div><div class="a">${usd(c.total_inv_c)}</div></div><div class="line"><div class="s">+ Расходы</div><div class="a">${usd(c.total_exp_c)}</div></div><div class="line"><div><b>Полная стоимость авто</b></div><div class="a" style="font-size:17px">${usd(c.cost_c)}</div></div></div>
       <div class="s" style="margin:12px 0 4px;font-weight:700">Расходы по авто</div><div class="box" style="margin:0">${c.expenses.map(e=>`<div class="line"><div style="flex:1;min-width:0"><div class="s">${fdate(e.date)}</div>${e.comment?`<div style="white-space:pre-wrap;word-break:break-word">${esc(e.comment)}</div>`:'<div class="s">без комментария</div>'}</div><div class="a">${usd(e.amount_c)}</div></div>`).join("")||'<div class="s">Расходов нет</div>'}</div>
@@ -568,9 +568,9 @@ function renderInvestor(){
 }
 function invCarBlock(c){
   const sold=c.status==="sold";
-  return `<div class="card"><div class="ph">${photo(c)}<span class="badge ${c.status}">${esc(c.status_text)}</span><span class="share">${c.share}%</span></div>
+  return `<div class="card"><div class="ph">${photo(c)}<span class="badge ${c.status}">${esc(c.status_text)}</span></div>
     <div class="cb"><div class="t1">${esc(c.title)} <span class="y">${c.year||""} · №${c.id}</span></div>
-    <div class="kv"><div><div class="k">Вложено</div><div class="v">${usd(c.my_inv_c)}</div></div><div><div class="k">Доля</div><div class="v">${c.share}%</div></div><div><div class="k">Расходы (доля)</div><div class="v">${usd(c.my_exp_c)}</div></div></div>
+    <div class="kv"><div><div class="k">Вложено</div><div class="v">${usd(c.my_inv_c)}</div></div><div><div class="k">Моя прибыль</div><div class="v">${c.my_profit_c!=null?usd(c.my_profit_c,true):"—"}</div></div><div><div class="k">Расходы (доля)</div><div class="v">${usd(c.my_exp_c)}</div></div></div>
     ${sold?`<div class="pf ${c.my_profit_c<0?"neg":""}"><span>Прибыль · вернулось ${usd(c.my_returned_c)}</span><span>${usd(c.my_profit_c,true)}</span></div>`:""}
     <div class="box" style="margin:10px 0 0"><div class="line"><div class="s">Вложения в авто</div><div class="a">${usd(c.total_inv_c)}</div></div><div class="line"><div class="s">+ Расходы</div><div class="a">${usd(c.total_exp_c)}</div></div><div class="line"><div><b>Полная стоимость авто</b></div><div class="a" style="font-size:17px">${usd(c.cost_c)}</div></div></div>
     <div class="box" style="margin:10px 0 0">${c.my_investments.map(i=>`<div class="line"><div class="s">${fdate(i.date)} · вложение${i.comment?" · "+esc(i.comment):""}</div><div class="a">${usd(i.amount_c)}</div></div>`).join("")}</div>
@@ -866,8 +866,8 @@ function addCarMoney(v){
 function updateAddCarShares(){
   const a=addCarMoney(S.addCar.amt1), b=S.addCar.tg2?addCarMoney(S.addCar.amt2):0, t=a+b;
   const s1=$("#acf-s1"), s2=$("#acf-s2"), sum=$("#acf-sum");
-  if(s1) s1.textContent=t?((a/t*100).toFixed(a%t&&b?2:0)+"%"):"—";
-  if(s2) s2.textContent=(S.addCar.tg2 && t)?((b/t*100).toFixed(a%t&&b?2:0)+"%"):"—";
+  if(s1) s1.textContent=a?usd(a):"—";
+  if(s2) s2.textContent=(S.addCar.tg2&&b)?usd(b):"—";
   if(sum){
     const price=addCarMoney(S.addCar.price);
     let txt="Вложений: "+(t?usd(t):"—");
@@ -893,13 +893,13 @@ function addCarForm(){
   const opt1=`<option value="">— выберите инвестора —</option>`+invs.map(i=>`<option value="${i.tg_id}" ${String(st.tg1)===String(i.tg_id)?"selected":""}>${invLabel(i)}</option>`).join("");
   const opt2=`<option value="">— нет второго инвестора —</option>`+invs.filter(i=>String(i.tg_id)!==String(st.tg1||"")).map(i=>`<option value="${i.tg_id}" ${String(st.tg2)===String(i.tg_id)?"selected":""}>${invLabel(i)}</option>`).join("");
   const a=addCarMoney(st.amt1), b=st.tg2?addCarMoney(st.amt2):0, tot=a+b;
-  const s1=tot?((a/tot*100).toFixed(a%tot&&b?2:0)+"%"):"—";
-  const s2=(st.tg2&&tot)?((b/tot*100).toFixed(a%tot&&b?2:0)+"%"):"—";
+  const s1=a?usd(a):"—";
+  const s2=(st.tg2&&b)?usd(b):"—";
   const price=addCarMoney(st.price);
   let sumTxt="Вложений: "+(tot?usd(tot):"—");
   if(price) sumTxt+=" · цена $"+(price/100).toLocaleString("ru-RU");
   if(price && tot && price!==tot) sumTxt+=" · расходится на "+usd(Math.abs(price-tot));
-  const existList=(st.existing||[]).map(i=>`<div class="line"><div><b>${esc(i.name)}</b><div class="s">${i.share}%</div></div><div class="a">${usd(i.inv_c)}</div></div>`).join("");
+  const existList=(st.existing||[]).map(i=>`<div class="line"><div><b>${esc(i.name)}</b></div><div class="a">${usd(i.inv_c)}</div></div>`).join("");
   let banner="";
   if(st.mode==="sold"){
     banner=`<div class="box" style="border-color:var(--bad)"><div class="t1">Это авто уже продано</div><div class="hint">Повторно добавить его в кабинет нельзя.</div>${existList?`<div class="box" style="margin:10px 0 0">${existList}</div>`:""}</div>`;
@@ -917,7 +917,7 @@ function addCarForm(){
   const canSave=st.carId && st.mode!=="sold" && st.mode!=="exists" && invs.length;
   const money=st.carId && st.mode!=="sold" && st.mode!=="exists"?`
     <label>Цена покупки, $</label><input class="inp" name="price" inputmode="decimal" placeholder="например 14500" value="${esc(st.price||"")}">
-    <div class="hint">Подставляется из каталога, если там есть цена. Можно поправить. Доли считаются по суммам инвесторов, не по этой цене.</div>
+    <div class="hint">Подставляется из каталога, если там есть цена. Можно поправить. Прибыль и расходы делятся по суммам инвесторов.</div>
     <label>Дата</label><input class="inp" type="date" name="date" value="${esc(st.date||"")}">
     <div class="sect" style="margin:16px 0 8px">Чьи деньги</div>
     <div class="box"><div style="display:flex;justify-content:space-between;align-items:center"><b>Инвестор 1</b><span class="ist linked" id="acf-s1">${s1}</span></div>
