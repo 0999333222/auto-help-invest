@@ -154,7 +154,7 @@ function applyTheme(){
 if (tg){ tg.ready(); tg.expand(); tg.onEvent && tg.onEvent("themeChanged", applyTheme); }
 applyTheme();
 
-const S = {inv:null, miniCars:null, admin:false, me:null, adm:null, tab:"home", car:null, viewAs:"", form:"invest", admTab:"investors", debtSide:"owe", debtForm:null, rate:46};
+const S = {inv:null, miniCars:null, addCar:null, admin:false, me:null, adm:null, tab:"home", car:null, viewAs:"", form:"invest", admTab:"investors", debtSide:"owe", debtForm:null, rate:46};
 const $ = s => document.querySelector(s);
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 function usd(c, sign){ if(c==null) return "—"; const v=Math.abs(c)/100; let t=v.toLocaleString("ru-RU",{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).replace(/,/g,"."); return (c<0?"−":(sign&&c>0?"+":""))+"$"+t; }
@@ -203,7 +203,7 @@ function renderTabs(){
   if (S.me){ t.push(["home","Кабинет"],["cars","Мои авто"],["hist","История"]); }
   if (S.admin) t.push(["admin","Админ"],["debts","Долги"]);
   $("#tabs").innerHTML = t.length>1 ? t.map(([k,l])=>`<button class="tab ${S.tab===k&&!S.car?"on":""}" data-tab="${k}">${ICONS[k]}${l}</button>`).join("") : "";
-  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab; S.car=null; S.inv=null; S.debtForm=null; render(); scrollTo(0,0);});
+  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab; S.car=null; S.inv=null; S.debtForm=null; if(b.dataset.tab!=="admin") S.addCar=null; render(); scrollTo(0,0);});
 }
 function render(){
   renderTabs();
@@ -436,13 +436,17 @@ async function renderDebts(){
 /* ---------------- admin ---------------- */
 function renderAdmin(){
   const a=S.adm; if(!a){ $("#view").innerHTML='<div class="empty">Загрузка…</div>'; return; }
-  const tabs=[["investors","Инвесторы"],["cars","Авто"],["add","Внести"]];
+  const tabs=[["investors","Инвесторы"],["cars","Авто"],["add","Внести"],["history","История"]];
   let body="";
-  if (S.admTab==="investors"){
+  if (S.admTab==="addcar"){
+    body = addCarForm();
+  } else if (S.admTab==="history"){
+    body = historyBody();
+  } else if (S.admTab==="investors"){
     body = (a.investors.length? a.investors.map(investorCard).join("") : '<div class="empty">Инвесторов пока нет — нажмите «Добавить инвестора»</div>');
     body = accessTopBar() + body;
   } else if (S.admTab==="cars"){
-    body = a.cars.length? a.cars.map(c=>`<div class="card"><div class="ph">${photo(c)}<span class="badge ${c.status}">${esc(c.status_text)}</span></div><div class="cb">
+    body = `<button class="btn" id="acc-addcar" style="margin:0 0 12px">+ Добавить авто</button>` + (a.cars.length? a.cars.map(c=>`<div class="card"><div class="ph">${photo(c)}<span class="badge ${c.status}">${esc(c.status_text)}</span></div><div class="cb">
       <div class="t1">${esc(c.title)} <span class="y">${c.year||""} · №${c.id}</span></div>
       <div class="kv"><div><div class="k">Вложено</div><div class="v">${usd(c.total_inv_c)}</div></div><div><div class="k">Расходы</div><div class="v">${usd(c.total_exp_c)}</div></div><div><div class="k">${c.sale_c!=null?"Прибыль":"Продажа"}</div><div class="v ${c.profit_c<0?"neg":"pos"}">${c.sale_c!=null?usd(c.profit_c,true):"—"}</div></div></div>
       <div class="box" style="margin:10px 0 0">${c.investors.map(i=>`<div class="line"><div><b>${esc(i.name)}</b><div class="s">${i.share}% · расходы ${usd(i.exp_c)}${i.profit_c!=null?" · прибыль "+usd(i.profit_c,true):""}</div></div><div class="a">${usd(i.inv_c)}</div></div>`).join("")||'<div class="s">Нет вложений</div>'}</div>
@@ -450,11 +454,12 @@ function renderAdmin(){
       <div class="box" style="margin:10px 0 0"><div class="line"><div class="s">Вложения в авто</div><div class="a">${usd(c.total_inv_c)}</div></div><div class="line"><div class="s">+ Расходы</div><div class="a">${usd(c.total_exp_c)}</div></div><div class="line"><div><b>Полная стоимость авто</b></div><div class="a" style="font-size:17px">${usd(c.cost_c)}</div></div></div>
       <div class="s" style="margin:12px 0 4px;font-weight:700">Расходы по авто</div><div class="box" style="margin:0">${c.expenses.map(e=>`<div class="line"><div style="flex:1;min-width:0"><div class="s">${fdate(e.date)}</div>${e.comment?`<div style="white-space:pre-wrap;word-break:break-word">${esc(e.comment)}</div>`:'<div class="s">без комментария</div>'}</div><div class="a">${usd(e.amount_c)}</div></div>`).join("")||'<div class="s">Расходов нет</div>'}</div>
       ${c.sale_c!=null?`<button class="btn dng" data-unsale="${c.id}">Отменить продажу</button>`:`<button class="btn sec" data-sell="${c.id}">Отметить проданным</button>`}
-      </div></div>`).join("") : '<div class="empty">Пока нет авто с вложениями</div>';
+      </div></div>`).join("") : '<div class="empty">Пока нет авто с вложениями</div>');
     if (a.payouts.length) body += `<div class="sect">Выплаты</div><div class="box">${a.payouts.map(p=>`<div class="line"><div class="s">${fdate(p.date)} · ${esc((a.investors.find(i=>i.tg_id===p.tg_id)||{}).name||p.tg_id)} ${esc(p.comment)}</div><div><span class="a">${usd(p.amount_c)}</span><button class="x" data-op="payout:${p.id}">✕</button></div></div>`).join("")}</div>`;
   } else body = adminForm();
   $("#view").innerHTML = `<div class="h2">Админ</div><div class="pills">${tabs.map(([k,l])=>`<button class="pill ${S.admTab===k?"on":""}" data-at="${k}">${l}</button>`).join("")}</div><div class="list">${body}</div>`;
-  document.querySelectorAll("[data-at]").forEach(b=>b.onclick=()=>{S.admTab=b.dataset.at; renderAdmin();});
+  document.querySelectorAll("[data-at]").forEach(b=>b.onclick=()=>{S.admTab=b.dataset.at; if(b.dataset.at!=="addcar") S.addCar=null; if(b.dataset.at==="history"){S.hist=null; S.histError=null;} renderAdmin();});
+  bindAddCar(); bindHistory();
   document.querySelectorAll("[data-inv]").forEach(b=>b.onclick=()=>openInvestor(b.dataset.inv));
   document.querySelectorAll("[data-as]").forEach(b=>b.onclick=()=>{S.viewAs=b.dataset.as; S.tab="home"; load();});
   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>confirmDo("Удалить инвестора?",()=>act("investor_del",{id:b.dataset.del})));
@@ -524,6 +529,7 @@ function renderInvestor(){
   else if (I.sec==="money") sec=invSecMoney(d);
   else if (I.sec==="exp") sec=invSecExp(d);
   else if (I.sec==="debts") sec=invSecDebts(d, debtTot);
+  else if (I.sec==="hist") sec=invSecHist(d);
   $("#view").innerHTML = `<button class="back" id="ibk">‹ Инвесторы</button>
    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
      <div><div class="h2" style="margin:0">${esc(inv.name)}</div><div class="s">${esc(nick)}</div></div>
@@ -532,9 +538,11 @@ function renderInvestor(){
      <div class="row"><div>Касса<b>${usd(p.cash_c)}</b></div><div>В работе<b>${usd(p.in_work_c)}</b></div><div>Заработано<b>${usd(p.earned_c,true)}</b></div></div></div>
    <div class="hint" style="margin:6px 2px 12px">${esc(d.formula)}: ${usd(p.invested_c)} + ${usd(p.earned_c)} − ${usd(p.paid_c)}</div>
    <div class="itiles">${tiles.map(([k,ic,l,sub])=>`<button class="itile ${I.sec===k?"on":""}" data-isec="${k}"><span class="ii">${ic}</span><b>${l}</b><span class="is">${esc(sub)}</span></button>`).join("")}</div>
+   <button class="btn ${I.sec==="hist"?"":"sec"}" id="i-hist" style="margin:0 0 14px">История действий</button>
    <div id="isec">${sec}</div>`;
   $("#ibk").onclick=()=>{S.inv=null; S.debtForm=null; render(); scrollTo(0,0);};
   document.querySelectorAll("[data-isec]").forEach(b=>b.onclick=()=>{I.sec=b.dataset.isec; I.form=null; S.debtForm=null; renderInvestor();});
+  const ih=$("#i-hist"); if(ih) ih.onclick=()=>{I.sec="hist"; I.form=null; loadInvHistory(d.investor.id);};
   bindInvSec(d);
 }
 function invCarBlock(c){
@@ -687,7 +695,7 @@ function copyText(t){
 }
 function credText(c){ return `AUTO-HELP INVEST\nВход: ${c.url}\nЛогин: ${c.login}\nПароль: ${c.password}`; }
 function accessTopBar(){
-  let h = `<button class="btn" id="acc-new" style="margin:0 0 12px">+ Добавить инвестора</button>`;
+  let h = `<div class="acts" style="margin:0 0 12px"><button class="btn" id="acc-new">+ Добавить инвестора</button><button class="btn sec" id="acc-addcar">+ Добавить авто</button></div>`;
   if (S.cred){
     const c=S.cred;
     h = `<div class="card" style="border-color:var(--ok)"><div class="cb">
@@ -750,6 +758,7 @@ async function accessCall(op, body){
 async function accessCreate(body){ S.cred=null; await accessCall("create", {name:body.name||"", phone:body.phone||"", login:body.login||""}); }
 function bindAccess(){
   const nb=$("#acc-new"); if(nb) nb.onclick=()=>{S.admTab="add"; S.form="investor_add"; renderAdmin(); scrollTo(0,0);};
+  const ac=$("#acc-addcar"); if(ac) ac.onclick=()=>openAddCar();
   const c=S.cred;
   const b1=$("#cred-copy"); if(b1) b1.onclick=()=>copyText(credText(c));
   const b2=$("#cred-copy-pw"); if(b2) b2.onclick=()=>copyText(c.password);
@@ -761,6 +770,205 @@ function bindAccess(){
     S.cred=null; confirmDo(q, ()=>accessCall(op,{id}));
   });
 }
+
+function openAddCar(pre){
+  const today=new Date().toISOString().slice(0,10);
+  S.addCar = Object.assign({carId:null,q:"",price:"",date:today,comment:"",tg1:"",amt1:"",tg2:"",amt2:"",mode:"new",existing:null}, pre||{});
+  S.admTab="addcar";
+  loadMiniCars().then(()=>renderAdmin());
+  renderAdmin();
+  scrollTo(0,0);
+}
+function bindAddCar(){
+  const ac=$("#acc-addcar"); if(ac) ac.onclick=()=>openAddCar();
+  const f=$("#acf"); if(!f) return;
+  const st=S.addCar;
+  const q=$("#acf-q");
+  if(q){ q.oninput=()=>{st.q=q.value; renderAdmin(); const n=$("#acf-q"); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length);} }; }
+  document.querySelectorAll("#acf [data-acar]").forEach(b=>b.onclick=()=>pickAddCar(+b.dataset.acar));
+  ["price","date","comment","tg1","amt1","tg2","amt2"].forEach(k=>{
+    const el=f.querySelector('[name="'+k+'"]'); if(!el) return;
+    el.oninput=el.onchange=()=>{st[k]=el.value; if(k==="amt1"||k==="amt2"||k==="tg1"||k==="tg2"||k==="price") updateAddCarShares();};
+  });
+  const clr=$("#acf-clear"); if(clr) clr.onclick=()=>openAddCar();
+  const back=$("#acf-back"); if(back) back.onclick=()=>{S.addCar=null; S.admTab="cars"; renderAdmin();};
+  const go=$("#acf-exist"); if(go) go.onclick=()=>{st.mode="add_investor"; renderAdmin();};
+  f.onsubmit=e=>{e.preventDefault(); submitAddCar();};
+}
+function pickAddCar(id){
+  const st=S.addCar; if(!st) return;
+  const car=(S.miniCars||[]).find(c=>c.id===id);
+  const already=(S.adm.cars||[]).find(c=>c.id===id);
+  st.carId=id;
+  if (already && already.sale_c!=null){
+    st.mode="sold"; st.existing=already.investors||[]; st.price=already.cost_c?String(already.cost_c/100):((car&&car.price)||"");
+  } else if (already){
+    st.mode="exists"; st.existing=already.investors||[]; st.price=already.cost_c?String(already.cost_c/100):((car&&car.price)||st.price);
+  } else {
+    st.mode="new"; st.existing=null;
+    if (car && car.price && !st.amt1) { st.price=String(car.price); st.amt1=String(car.price); }
+    else if (car && car.price && !st.price) st.price=String(car.price);
+  }
+  renderAdmin();
+}
+function addCarMoney(v){
+  const s=String(v||"").trim().replace(/\s/g,"").replace(",",".");
+  const n=parseFloat(s);
+  return (isFinite(n) && n>0) ? Math.round(n*100) : 0;
+}
+function updateAddCarShares(){
+  const a=addCarMoney(S.addCar.amt1), b=S.addCar.tg2?addCarMoney(S.addCar.amt2):0, t=a+b;
+  const s1=$("#acf-s1"), s2=$("#acf-s2"), sum=$("#acf-sum");
+  if(s1) s1.textContent=t?((a/t*100).toFixed(a%t&&b?2:0)+"%"):"—";
+  if(s2) s2.textContent=(S.addCar.tg2 && t)?((b/t*100).toFixed(a%t&&b?2:0)+"%"):"—";
+  if(sum){
+    const price=addCarMoney(S.addCar.price);
+    let txt="Вложений: "+(t?usd(t):"—");
+    if(price) txt += " · цена $"+ (price/100).toLocaleString("ru-RU");
+    if(price && t && price!==t) txt += " · расходится на "+usd(Math.abs(price-t));
+    sum.textContent=txt;
+  }
+}
+function addCarForm(){
+  if (!S.addCar){
+    const today=new Date().toISOString().slice(0,10);
+    S.addCar={carId:null,q:"",price:"",date:today,comment:"",tg1:"",amt1:"",tg2:"",amt2:"",mode:"new",existing:null};
+    loadMiniCars().then(()=>{ if(S.admTab==="addcar") renderAdmin(); });
+  }
+  const st=S.addCar;
+  const cars=S.miniCars||[];
+  const q=(st.q||"").trim().toLowerCase();
+  const filtered=q? cars.filter(c=>((c.title||"")+" "+(c.year||"")+" "+c.id).toLowerCase().indexOf(q)>-1):cars;
+  const inCab=new Set((S.adm.cars||[]).map(c=>c.id));
+  const sold=new Set((S.adm.cars||[]).filter(c=>c.sale_c!=null).map(c=>c.id));
+  const sel=(cars.find(c=>c.id===st.carId))||null;
+  const invs=linkedInvestors();
+  const opt1=`<option value="">— выберите инвестора —</option>`+invs.map(i=>`<option value="${i.tg_id}" ${String(st.tg1)===String(i.tg_id)?"selected":""}>${invLabel(i)}</option>`).join("");
+  const opt2=`<option value="">— нет второго инвестора —</option>`+invs.filter(i=>String(i.tg_id)!==String(st.tg1||"")).map(i=>`<option value="${i.tg_id}" ${String(st.tg2)===String(i.tg_id)?"selected":""}>${invLabel(i)}</option>`).join("");
+  const a=addCarMoney(st.amt1), b=st.tg2?addCarMoney(st.amt2):0, tot=a+b;
+  const s1=tot?((a/tot*100).toFixed(a%tot&&b?2:0)+"%"):"—";
+  const s2=(st.tg2&&tot)?((b/tot*100).toFixed(a%tot&&b?2:0)+"%"):"—";
+  const price=addCarMoney(st.price);
+  let sumTxt="Вложений: "+(tot?usd(tot):"—");
+  if(price) sumTxt+=" · цена $"+(price/100).toLocaleString("ru-RU");
+  if(price && tot && price!==tot) sumTxt+=" · расходится на "+usd(Math.abs(price-tot));
+  const existList=(st.existing||[]).map(i=>`<div class="line"><div><b>${esc(i.name)}</b><div class="s">${i.share}%</div></div><div class="a">${usd(i.inv_c)}</div></div>`).join("");
+  let banner="";
+  if(st.mode==="sold"){
+    banner=`<div class="box" style="border-color:var(--bad)"><div class="t1">Это авто уже продано</div><div class="hint">Повторно добавить его в кабинет нельзя.</div>${existList?`<div class="box" style="margin:10px 0 0">${existList}</div>`:""}</div>`;
+  } else if(st.mode==="exists"){
+    banner=`<div class="box" style="border-color:var(--warn)"><div class="t1">Это авто уже есть в кабинете</div><div class="hint">Дважды одно и то же авто из каталога добавить нельзя. Можно добавить к нему второго инвестора.</div>
+      ${existList?`<div class="box" style="margin:10px 0 0">${existList}</div>`:""}
+      <button class="btn" type="button" id="acf-exist">Добавить инвестора к этому авто</button></div>`;
+  } else if(st.mode==="add_investor"){
+    banner=`<div class="box" style="border-color:var(--blue)"><div class="t1">Добавить инвестора к авто</div>${existList?`<div class="box" style="margin:10px 0 0">${existList}</div>`:""}</div>`;
+  }
+  const picker=`<label>Авто из мини-приложения</label>
+    <input class="inp" id="acf-q" placeholder="Поиск: марка, модель, год, №" value="${esc(st.q||"")}">
+    <div class="cpick">${filtered.map(c=>`<button type="button" class="cp ${st.carId===c.id?"on":""}" data-acar="${c.id}">${thumbImg(c.thumb,96)}<span>${esc(c.title)}</span><i>${c.year||""} · №${c.id}${sold.has(c.id)?" · продано":(inCab.has(c.id)?" · в кабинете":"")}${c.price?" · $"+Number(c.price).toLocaleString("ru-RU"):""}</i></button>`).join("")||'<div class="s">Ничего не найдено</div>'}</div>`;
+  const chosen=sel?`<div class="box" style="display:flex;gap:12px;align-items:center">${thumbImg(sel.thumb,96)}<div style="flex:1;min-width:0"><div class="t1">${esc(sel.title)} <span class="y">${sel.year||""} · №${sel.id}</span></div><div class="s">Цена в каталоге: ${sel.price?"$"+Number(sel.price).toLocaleString("ru-RU"):"не указана — введите вручную"}</div></div></div>`:"";
+  const canSave=st.carId && st.mode!=="sold" && st.mode!=="exists" && invs.length;
+  const money=st.carId && st.mode!=="sold" && st.mode!=="exists"?`
+    <label>Цена покупки, $</label><input class="inp" name="price" inputmode="decimal" placeholder="например 14500" value="${esc(st.price||"")}">
+    <div class="hint">Подставляется из каталога, если там есть цена. Можно поправить. Доли считаются по суммам инвесторов, не по этой цене.</div>
+    <label>Дата</label><input class="inp" type="date" name="date" value="${esc(st.date||"")}">
+    <div class="sect" style="margin:16px 0 8px">Чьи деньги</div>
+    <div class="box"><div style="display:flex;justify-content:space-between;align-items:center"><b>Инвестор 1</b><span class="ist linked" id="acf-s1">${s1}</span></div>
+      <label>Инвестор</label><select class="inp" name="tg1">${opt1}</select>
+      <label>Сумма, $</label><input class="inp" name="amt1" inputmode="decimal" placeholder="например 10000" value="${esc(st.amt1||"")}">
+    </div>
+    <div class="box"><div style="display:flex;justify-content:space-between;align-items:center"><b>Инвестор 2</b><span class="ist linked" id="acf-s2">${s2}</span></div>
+      <div class="hint">Необязательно. Заполните, если в авто двое.</div>
+      <label>Инвестор</label><select class="inp" name="tg2">${opt2}</select>
+      <label>Сумма, $</label><input class="inp" name="amt2" inputmode="decimal" placeholder="например 5000" value="${esc(st.amt2||"")}">
+    </div>
+    <div class="hint" id="acf-sum">${sumTxt}</div>
+    <label>Комментарий</label><input class="inp" name="comment" placeholder="необязательно" value="${esc(st.comment||"")}">
+    ${invs.length?"":'<div class="hint">Чтобы указать, чьи деньги, нужен инвестор со статусом «привязан».</div>'}
+  `:"";
+  return `<button class="back" type="button" id="acf-back">‹ Назад</button>
+    <div class="h2" style="margin-top:0">${st.mode==="add_investor"?"Добавить инвестора к авто":"Добавить авто"}</div>
+    <form class="box" id="acf" style="padding-top:8px">
+      ${picker}${chosen}${banner}${money}
+      ${canSave?`<button class="btn" type="submit">${st.mode==="add_investor"?"Добавить инвестора":"Сохранить авто"}</button>`:""}
+      <button class="btn sec" type="button" id="acf-clear">Сбросить</button>
+    </form>`;
+}
+async function submitAddCar(){
+  const st=S.addCar; if(!st||!st.carId) return toast("Выберите авто из каталога");
+  if(st.mode==="sold") return toast("Это авто уже продано");
+  if(st.mode==="exists") return toast("Это авто уже в кабинете");
+  if(!st.tg1 || !st.amt1) return toast("Укажите первого инвестора и сумму в $");
+  if(st.tg2 && !st.amt2) return toast("Укажите сумму второго инвестора");
+  if(st.amt2 && !st.tg2) return toast("Выберите второго инвестора или очистите сумму");
+  if(st.tg2 && String(st.tg1)===String(st.tg2)) return toast("Инвесторы должны быть разными");
+  const investors=[{tg_id:+st.tg1, amount:st.amt1}];
+  if(st.tg2 && st.amt2) investors.push({tg_id:+st.tg2, amount:st.amt2});
+  const body={car_id:st.carId, date:st.date, comment:st.comment||"покупка авто", mode:st.mode==="add_investor"?"add_investor":"new", investors};
+  try{
+    const tk=getToken();
+    const opt={method:"POST", headers:{"Content-Type":"application/json", ...(tk?{"Authorization":"Bearer "+tk}:{"X-Init-Data":initData()})}, body:JSON.stringify(body)};
+    const r=await fetch(API+"api/admin/add_car", opt);
+    let j={}; try{ j=await r.json(); }catch(e){}
+    if (r.status===409 || j.code==="car_exists"){
+      st.mode="exists"; st.existing=j.existing||[]; haptic("warning"); toast("⚠️ "+(j.error||"Это авто уже в кабинете"));
+      renderAdmin(); return;
+    }
+    if (!r.ok || j.ok===false) throw new Error(j.error || "Ошибка "+r.status);
+    S.adm=j; haptic(); toast("✅ "+j.message);
+    S.addCar=null; S.admTab="cars";
+    try{ const me=await api("api/me"+(S.viewAs?"?as="+S.viewAs:"")); S.me=me.me; }catch(e){}
+    render();
+  }catch(e){ haptic("error"); toast("⚠️ "+e.message); }
+}
+
+async function loadHistory(investorId){
+  const q=investorId?("?investor_id="+encodeURIComponent(investorId)):"";
+  S.hist = await api("api/admin/history"+q);
+  S.histFilter = investorId?String(investorId):"";
+}
+async function loadInvHistory(id){
+  try{ S.inv.hist = await api("api/admin/history?investor_id="+encodeURIComponent(id)); }
+  catch(e){ S.inv.histError=e.message; }
+  if(S.inv) renderInvestor();
+}
+function historyLine(r){
+  const who=r.actor_kind==="admin"?"Админ":(r.actor_kind==="investor"?("Инвестор"+(r.actor_name?" · "+r.actor_name:"")):"Система");
+  const meta=[r.time+" · Киев", who, r.investor_name, r.car].filter(Boolean);
+  return `<div class="line"><div class="ico">${r.actor_kind==="admin"?"🛡️":"👤"}</div>
+    <div style="flex:1;min-width:0"><b>${esc(r.action_text)}</b>
+      <div class="s">${esc(meta.join(" · "))}</div>
+      ${r.detail?`<div style="white-space:pre-wrap;word-break:break-word">${esc(r.detail)}</div>`:""}
+    </div>
+    <div class="a">${r.amount_c!=null?usd(r.amount_c):""}</div></div>`;
+}
+function historyBody(){
+  const items=(S.hist&&S.hist.items)||[];
+  const invs=S.adm.investors||[];
+  const filt=S.histFilter||"";
+  if(!S.hist && !S.histError){
+    loadHistory(filt||null).then(()=>renderAdmin()).catch(e=>{S.histError=e.message; renderAdmin();});
+    return '<div class="empty">Загрузка…</div>';
+  }
+  if(S.histError && !S.hist) return `<div class="empty">${esc(S.histError)}</div>`;
+  return `<div class="hint" style="margin:0 0 10px">Только вы видите эту историю. Время — Киев (Europe/Kyiv).</div>
+    <label>Инвестор</label>
+    <select class="inp" id="hist-f"><option value="">Все инвесторы</option>${invs.map(i=>`<option value="${i.id}" ${String(filt)===String(i.id)?"selected":""}>${esc(i.name)}${i.phone?" · "+esc(i.phone):""}</option>`).join("")}</select>
+    <div class="box" style="margin-top:12px">${items.map(historyLine).join("")||'<div class="s">Записей пока нет</div>'}</div>`;
+}
+function bindHistory(){
+  const f=$("#hist-f"); if(!f) return;
+  f.onchange=()=>{S.hist=null; S.histError=null; S.histFilter=f.value; loadHistory(f.value||null).then(()=>renderAdmin()).catch(e=>{S.histError=e.message; renderAdmin();});};
+}
+function invSecHist(d){
+  if(S.inv.histError && !S.inv.hist) return `<div class="empty">${esc(S.inv.histError)}</div>`;
+  if(!S.inv.hist){ loadInvHistory(d.investor.id); return '<div class="empty">Загрузка…</div>'; }
+  const items=S.inv.hist.items||[];
+  return `<div class="sect">История действий · ${esc(d.investor.name)}</div>
+    <div class="hint">Видно только администратору. Время — Киев.</div>
+    <div class="box">${items.map(historyLine).join("")||'<div class="s">Записей пока нет</div>'}</div>`;
+}
+
 function confirmDo(q, fn){ if (tg && tg.showConfirm) tg.showConfirm(q, ok=>ok&&fn()); else if (confirm(q)) fn(); }
 function carOptions(list, sel){ return list.map(c=>`<option value="${c.id}" ${String(sel)===String(c.id)?"selected":""}>№${c.id} · ${esc(c.title)} ${c.year||""}${c.active===false?" (снято)":""}</option>`).join(""); }
 function linkedInvestors(){ return (S.adm.investors||[]).filter(i=>i.status==="linked" && i.tg_id); }
@@ -795,6 +1003,7 @@ async function act(action, body){
     if (S.inv){ try{ S.inv.data = await api("api/admin/investor/"+S.inv.id); }catch(e){} }
     if (String(action).indexOf("debt_")===0) S.debtForm=null;
     if (S.inv && (action==="invest"||action==="payout")) S.inv.form=null;
+    if (action==="add_car"){ S.addCar=null; S.admTab="cars"; }
     render();
     return true;
   }catch(e){ haptic("error"); toast("⚠️ "+e.message); return false; }
