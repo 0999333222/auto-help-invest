@@ -99,6 +99,19 @@ label{display:block;font-size:13px;color:var(--muted);font-weight:600;margin:10p
 .ist.over{background:#fdecec;color:var(--bad)}
 .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .acts .btn{margin-top:0;padding:11px 12px;font-size:14px;flex:1}
+.itiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+.itile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:var(--card);border:1.5px solid var(--line);border-radius:var(--r);padding:12px 14px;text-align:left;box-shadow:var(--shadow)}
+.itile .ii{font-size:22px}.itile b{font-size:16px}.itile .is{font-size:12.5px;color:var(--muted);font-weight:600}
+.itile.on{border-color:var(--blue);background:var(--blue-l)}
+.itile.on b{color:var(--blue)}
+.cpick{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 12px;margin:0 -14px;padding-left:14px;padding-right:14px}
+.cpick::-webkit-scrollbar{display:none}
+.cp{flex:0 0 112px;display:flex;flex-direction:column;gap:3px;align-items:flex-start;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:8px}
+.cp img,.cp .ico{width:96px!important}
+.cp span{font-size:12.5px;font-weight:700;line-height:1.2;max-height:30px;overflow:hidden}
+.cp i{font-style:normal;font-size:11px;color:var(--muted)}
+.cp.on{border-color:var(--blue);background:var(--blue-l)}
+.tapzone{cursor:pointer}
 details.paid{margin-top:16px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:4px 14px 8px}
 details.paid summary{cursor:pointer;font-weight:700;color:var(--muted);padding:10px 0;list-style:none}
 details.paid summary::-webkit-details-marker{display:none}
@@ -141,7 +154,7 @@ function applyTheme(){
 if (tg){ tg.ready(); tg.expand(); tg.onEvent && tg.onEvent("themeChanged", applyTheme); }
 applyTheme();
 
-const S = {admin:false, me:null, adm:null, tab:"home", car:null, viewAs:"", form:"invest", admTab:"investors", debtSide:"owe", debtForm:null, rate:46};
+const S = {inv:null, miniCars:null, admin:false, me:null, adm:null, tab:"home", car:null, viewAs:"", form:"invest", admTab:"investors", debtSide:"owe", debtForm:null, rate:46};
 const $ = s => document.querySelector(s);
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 function usd(c, sign){ if(c==null) return "—"; const v=Math.abs(c)/100; let t=v.toLocaleString("ru-RU",{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).replace(/,/g,"."); return (c<0?"−":(sign&&c>0?"+":""))+"$"+t; }
@@ -190,15 +203,16 @@ function renderTabs(){
   if (S.me){ t.push(["home","Кабинет"],["cars","Мои авто"],["hist","История"]); }
   if (S.admin) t.push(["admin","Админ"],["debts","Долги"]);
   $("#tabs").innerHTML = t.length>1 ? t.map(([k,l])=>`<button class="tab ${S.tab===k&&!S.car?"on":""}" data-tab="${k}">${ICONS[k]}${l}</button>`).join("") : "";
-  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab; S.car=null; S.debtForm=null; render(); scrollTo(0,0);});
+  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab; S.car=null; S.inv=null; S.debtForm=null; render(); scrollTo(0,0);});
 }
 function render(){
   renderTabs();
-  if (tg && tg.BackButton){ (S.car || (S.tab==="debts" && S.debtForm)) ? tg.BackButton.show() : tg.BackButton.hide(); }
+  if (tg && tg.BackButton){ (S.inv || S.car || (S.tab==="debts" && S.debtForm)) ? tg.BackButton.show() : tg.BackButton.hide(); }
+  if (S.inv) return renderInvestor();
   if (S.car) return renderCar();
   ({home:renderHome, cars:renderCars, hist:renderHist, admin:renderAdmin, debts:renderDebts})[S.tab]();
 }
-if (tg && tg.BackButton) tg.BackButton.onClick(()=>{ if(S.debtForm){ S.debtForm=null; render(); } else { S.car=null; render(); } });
+if (tg && tg.BackButton) tg.BackButton.onClick(()=>{ if(S.debtForm){ S.debtForm=null; render(); } else if(S.inv){ S.inv=null; render(); scrollTo(0,0); } else { S.car=null; render(); } });
 
 function viewAsBar(){
   if (!S.admin || !S.adm) return "";
@@ -266,6 +280,7 @@ function renderCar(){
      <div class="line"><div>Прибыль по авто</div><div class="a ${c.profit_c<0?"neg":"pos"}">${usd(c.profit_c,true)}</div></div>
      <div class="line"><div><b>Моя прибыль</b><div class="s">${c.share}% от прибыли</div></div><div class="a ${c.my_profit_c<0?"neg":"pos"}">${usd(c.my_profit_c,true)}</div></div>
      <div class="line"><div><b>Вернулось в кассу</b><div class="s">вложение + прибыль</div></div><div class="a">${usd(c.my_returned_c)}</div></div></div>`:""}
+   <div class="box"><div class="line"><div class="s">Вложения в авто (все инвесторы) + расходы</div><div class="a">${usd(c.total_inv_c)} + ${usd(c.total_exp_c)}</div></div><div class="line"><div><b>Полная стоимость авто</b></div><div class="a">${usd(c.cost_c)}</div></div></div>
    <div class="sect">Расходы по авто</div>
    <div class="box">${c.expenses.length? c.expenses.map(e=>`<div class="line"><div class="ico">🔧</div><div style="flex:1"><b>${esc(e.category)}</b><div class="s">${fdate(e.date)}${e.comment?" · "+esc(e.comment):""}</div></div><div style="text-align:right"><div class="a">${usd(e.amount_c)}</div><div class="s">моя доля ${usd(e.my_c)}</div></div></div>`).join("")
       + `<div class="line"><div><b>Итого</b></div><div style="text-align:right"><div class="a">${usd(c.total_exp_c)}</div><div class="s">моя доля ${usd(c.my_exp_c)}</div></div></div>` : '<div class="s">Расходов пока нет</div>'}</div>
@@ -320,6 +335,7 @@ function debtFormHtml(){
   const f=S.debtForm||{mode:"add"};
   const side=S.debtSide||"owe";
   const d=f.debt||{};
+  const mode0=f.mode!=="edit";
   const today=new Date().toISOString().slice(0,10);
   const who=side==="owe"?"Кому должен":"Кто должен";
   if (f.mode==="pay"){
@@ -341,7 +357,7 @@ function debtFormHtml(){
   const amountVal=f.mode==="edit"? (d.currency==="UAH"? (d.amount_c/100).toString(): (d.amount_c/100).toString()) : "";
   return `<form class="box" id="df">
     <div class="t1" style="margin-bottom:8px">${title}</div>
-    <label>${who}</label><input class="inp" name="name" placeholder="Имя" value="${esc(d.name||"")}" required>
+    <label>${who}</label><input class="inp" name="name" placeholder="Имя" value="${esc(d.name||(S.inv&&S.inv.data&&mode0?S.inv.data.investor.name:""))}" required>
     <label>Сумма</label><input class="inp" name="amount" inputmode="decimal" placeholder="${cur==="UAH"?"например 23000":"например 500"}" value="${amountVal?String(d.amount_c/100).replace(".",","):""}" ${d.payments&&d.payments.length?"disabled":""}>
     <label>Валюта</label>
     <div class="pills" id="df-cur">${[["USD","$ доллары"],["UAH","грн"]].map(([k,l])=>`<button type="button" class="pill ${cur===k?"on":""}" data-cur="${k}">${l}</button>`).join("")}</div>
@@ -362,7 +378,7 @@ function bindDebtForm(){
     document.querySelectorAll("#df-cur .pill").forEach(x=>x.classList.toggle("on", x===b));
     const h=$("#df-currency"); if(h) h.value=b.dataset.cur;
   });
-  const cancel=$("#df-cancel"); if(cancel) cancel.onclick=()=>{S.debtForm=null; renderDebts();};
+  const cancel=$("#df-cancel"); if(cancel) cancel.onclick=()=>{S.debtForm=null; redrawDebts();};
   const settle=$("#df-settle");
   if (settle) settle.onclick=()=>{
     const body=Object.fromEntries(new FormData(fm).entries());
@@ -373,6 +389,7 @@ function bindDebtForm(){
     const body=Object.fromEntries(new FormData(fm).entries());
     const mode=(S.debtForm&&S.debtForm.mode)||"add";
     body.side=S.debtSide;
+    if (S.inv && mode==="add") body.investor_id=S.inv.id;
     const action=mode==="pay"?"debt_pay":(mode==="edit"?"debt_edit":"debt_add");
     act(action, body);
   };
@@ -380,11 +397,11 @@ function bindDebtForm(){
 function bindDebtCards(){
   document.querySelectorAll("[data-debt-pay]").forEach(b=>b.onclick=()=>{
     const d=findDebt(+b.dataset.debtPay); if(!d) return;
-    S.debtForm={mode:"pay", debt:d}; renderDebts(); scrollTo(0,0);
+    S.debtForm={mode:"pay", debt:d}; redrawDebts(); scrollTo(0,0);
   });
   document.querySelectorAll("[data-debt-edit]").forEach(b=>b.onclick=()=>{
     const d=findDebt(+b.dataset.debtEdit); if(!d) return;
-    S.debtForm={mode:"edit", debt:d}; renderDebts(); scrollTo(0,0);
+    S.debtForm={mode:"edit", debt:d}; redrawDebts(); scrollTo(0,0);
   });
   document.querySelectorAll("[data-debt-del]").forEach(b=>b.onclick=()=>confirmDo("Удалить этот долг?",()=>act("debt_del",{id:b.dataset.debtDel})));
 }
@@ -430,18 +447,204 @@ function renderAdmin(){
       <div class="kv"><div><div class="k">Вложено</div><div class="v">${usd(c.total_inv_c)}</div></div><div><div class="k">Расходы</div><div class="v">${usd(c.total_exp_c)}</div></div><div><div class="k">${c.sale_c!=null?"Прибыль":"Продажа"}</div><div class="v ${c.profit_c<0?"neg":"pos"}">${c.sale_c!=null?usd(c.profit_c,true):"—"}</div></div></div>
       <div class="box" style="margin:10px 0 0">${c.investors.map(i=>`<div class="line"><div><b>${esc(i.name)}</b><div class="s">${i.share}% · расходы ${usd(i.exp_c)}${i.profit_c!=null?" · прибыль "+usd(i.profit_c,true):""}</div></div><div class="a">${usd(i.inv_c)}</div></div>`).join("")||'<div class="s">Нет вложений</div>'}</div>
       <details style="margin-top:8px"><summary class="s">Операции (удалить ошибочную)</summary>${[...c.investments,...c.expenses].map(o=>`<div class="line"><div class="s">${fdate(o.date)} · ${o.kind==="investment"?"Вложение "+esc((a.investors.find(i=>i.tg_id===o.tg_id)||{}).name||o.tg_id):esc(o.category)} ${esc(o.comment)}</div><div><span class="a">${usd(o.amount_c)}</span><button class="x" data-op="${o.kind}:${o.id}">✕</button></div></div>`).join("")}</details>
+      <div class="box" style="margin:10px 0 0"><div class="line"><div class="s">Вложения в авто</div><div class="a">${usd(c.total_inv_c)}</div></div><div class="line"><div class="s">+ Расходы</div><div class="a">${usd(c.total_exp_c)}</div></div><div class="line"><div><b>Полная стоимость авто</b></div><div class="a" style="font-size:17px">${usd(c.cost_c)}</div></div></div>
+      <div class="s" style="margin:12px 0 4px;font-weight:700">Расходы по авто</div><div class="box" style="margin:0">${c.expenses.map(e=>`<div class="line"><div style="flex:1;min-width:0"><div class="s">${fdate(e.date)}</div>${e.comment?`<div style="white-space:pre-wrap;word-break:break-word">${esc(e.comment)}</div>`:'<div class="s">без комментария</div>'}</div><div class="a">${usd(e.amount_c)}</div></div>`).join("")||'<div class="s">Расходов нет</div>'}</div>
       ${c.sale_c!=null?`<button class="btn dng" data-unsale="${c.id}">Отменить продажу</button>`:`<button class="btn sec" data-sell="${c.id}">Отметить проданным</button>`}
       </div></div>`).join("") : '<div class="empty">Пока нет авто с вложениями</div>';
     if (a.payouts.length) body += `<div class="sect">Выплаты</div><div class="box">${a.payouts.map(p=>`<div class="line"><div class="s">${fdate(p.date)} · ${esc((a.investors.find(i=>i.tg_id===p.tg_id)||{}).name||p.tg_id)} ${esc(p.comment)}</div><div><span class="a">${usd(p.amount_c)}</span><button class="x" data-op="payout:${p.id}">✕</button></div></div>`).join("")}</div>`;
   } else body = adminForm();
   $("#view").innerHTML = `<div class="h2">Админ</div><div class="pills">${tabs.map(([k,l])=>`<button class="pill ${S.admTab===k?"on":""}" data-at="${k}">${l}</button>`).join("")}</div><div class="list">${body}</div>`;
   document.querySelectorAll("[data-at]").forEach(b=>b.onclick=()=>{S.admTab=b.dataset.at; renderAdmin();});
+  document.querySelectorAll("[data-inv]").forEach(b=>b.onclick=()=>openInvestor(b.dataset.inv));
   document.querySelectorAll("[data-as]").forEach(b=>b.onclick=()=>{S.viewAs=b.dataset.as; S.tab="home"; load();});
   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>confirmDo("Удалить инвестора?",()=>act("investor_del",{id:b.dataset.del})));
   document.querySelectorAll("[data-op]").forEach(b=>b.onclick=()=>{const [kind,id]=b.dataset.op.split(":"); confirmDo("Удалить операцию?",()=>act("delete_op",{kind,id}));});
   document.querySelectorAll("[data-unsale]").forEach(b=>b.onclick=()=>confirmDo("Отменить продажу?",()=>act("unsale",{car_id:b.dataset.unsale})));
   document.querySelectorAll("[data-sell]").forEach(b=>b.onclick=()=>{S.admTab="add"; S.form="sale"; S.preCar=b.dataset.sell; renderAdmin();});
   bindForm(); bindAccess();
+}
+/* ---------------- investor screen (admin): Всего + Авто / Деньги / Расходы / Долги ---------------- */
+const MINI_BASE = "https://0999333222.github.io/auto-help-app/";
+async function loadMiniCars(){
+  if (S.miniCars) return S.miniCars;
+  try{
+    const r = await fetch(MINI_BASE + "data/cars.json", {cache:"no-cache"});
+    const j = await r.json();
+    S.miniCars = (j.cars||[]).map(c=>({id:c.id, title:c.title, year:c.year, price:c.price, thumb:c.thumb?MINI_BASE+c.thumb:null}));
+  }catch(e){
+    S.miniCars = ((S.adm&&S.adm.catalog)||[]).filter(c=>c.active!==false).map(c=>({id:c.id, title:c.title, year:c.year, price:c.price, thumb:null}));
+  }
+  return S.miniCars;
+}
+async function openInvestor(id){
+  S.inv = {id:+id, data:null, sec:"cars", form:null, expCar:null}; S.debtForm=null;
+  render(); scrollTo(0,0);
+  await refreshInvestor();
+}
+async function refreshInvestor(){
+  if (!S.inv) return;
+  try{
+    const [d] = await Promise.all([api("api/admin/investor/"+S.inv.id), loadMiniCars()]);
+    S.inv.data = d;
+  }catch(e){ S.inv.error = e.message; }
+  if (S.inv) render();
+}
+function redrawDebts(){ if (S.inv) renderInvestor(); else renderDebts(); }
+function carThumb(carId, group){
+  const m = (S.miniCars||[]).find(c=>c.id===carId);
+  if (m && m.thumb) return m.thumb;
+  if (group && group.photos && group.photos[0]) return API + group.photos[0];
+  return null;
+}
+function thumbImg(src, size){
+  size = size||46;
+  return src ? `<img src="${src}" alt="" loading="lazy" style="width:${size}px;height:${Math.round(size*.75)}px;object-fit:cover;border-radius:8px;flex:none;background:#1c1c1e">`
+             : `<div class="ico" style="width:${size}px;height:${Math.round(size*.75)}px">🚗</div>`;
+}
+function renderInvestor(){
+  const I = S.inv; if (!I) return;
+  if (!I.data){
+    $("#view").innerHTML = `<button class="back" id="ibk">‹ Инвесторы</button>` + (I.error ? `<div class="empty">${esc(I.error)}</div>` : `<div class="empty">Загрузка…</div>`);
+    $("#ibk").onclick=()=>{S.inv=null; render();};
+    return;
+  }
+  const d=I.data, inv=d.investor, p=d.parts;
+  const openDebts = d.debts.filter(x=>x.status==="open");
+  const debtTot = side => openDebts.filter(x=>x.side===side).reduce((a,x)=>a+x.amount_usd_c,0);
+  const nick = inv.phone || (inv.username?"@"+inv.username:(inv.tg_id?"ID "+inv.tg_id:"без телефона"));
+  const expTotal = d.expense_groups.reduce((a,g)=>a+g.total_c,0);
+  const tiles = [
+    ["cars","🚗","Авто",d.cars.length+" шт."],
+    ["money","💵","Деньги","касса "+usd(p.cash_c)],
+    ["exp","🔧","Расходы",usd(expTotal)],
+    ["debts","📒","Долги",openDebts.length?openDebts.length+" откр.":"нет"]
+  ];
+  let sec="";
+  if (I.sec==="cars") sec=invSecCars(d);
+  else if (I.sec==="money") sec=invSecMoney(d);
+  else if (I.sec==="exp") sec=invSecExp(d);
+  else if (I.sec==="debts") sec=invSecDebts(d, debtTot);
+  $("#view").innerHTML = `<button class="back" id="ibk">‹ Инвесторы</button>
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+     <div><div class="h2" style="margin:0">${esc(inv.name)}</div><div class="s">${esc(nick)}</div></div>
+     ${inv.status==="linked"?'<span class="ist linked">Telegram</span>':'<span class="ist pending">ждёт первого входа</span>'}</div>
+   <div class="hero"><div class="l">Всего денег инвестора</div><div class="v" style="font-size:42px">${usd(p.cash_c+p.in_work_c)}</div><div class="u">${uah(p.cash_c+p.in_work_c)}</div>
+     <div class="row"><div>Касса<b>${usd(p.cash_c)}</b></div><div>В работе<b>${usd(p.in_work_c)}</b></div><div>Заработано<b>${usd(p.earned_c,true)}</b></div></div></div>
+   <div class="hint" style="margin:6px 2px 12px">${esc(d.formula)}: ${usd(p.invested_c)} + ${usd(p.earned_c)} − ${usd(p.paid_c)}</div>
+   <div class="itiles">${tiles.map(([k,ic,l,sub])=>`<button class="itile ${I.sec===k?"on":""}" data-isec="${k}"><span class="ii">${ic}</span><b>${l}</b><span class="is">${esc(sub)}</span></button>`).join("")}</div>
+   <div id="isec">${sec}</div>`;
+  $("#ibk").onclick=()=>{S.inv=null; S.debtForm=null; render(); scrollTo(0,0);};
+  document.querySelectorAll("[data-isec]").forEach(b=>b.onclick=()=>{I.sec=b.dataset.isec; I.form=null; S.debtForm=null; renderInvestor();});
+  bindInvSec(d);
+}
+function invCarBlock(c){
+  const sold=c.status==="sold";
+  return `<div class="card"><div class="ph">${photo(c)}<span class="badge ${c.status}">${esc(c.status_text)}</span><span class="share">${c.share}%</span></div>
+    <div class="cb"><div class="t1">${esc(c.title)} <span class="y">${c.year||""} · №${c.id}</span></div>
+    <div class="kv"><div><div class="k">Вложено</div><div class="v">${usd(c.my_inv_c)}</div></div><div><div class="k">Доля</div><div class="v">${c.share}%</div></div><div><div class="k">Расходы (доля)</div><div class="v">${usd(c.my_exp_c)}</div></div></div>
+    ${sold?`<div class="pf ${c.my_profit_c<0?"neg":""}"><span>Прибыль · вернулось ${usd(c.my_returned_c)}</span><span>${usd(c.my_profit_c,true)}</span></div>`:""}
+    <div class="box" style="margin:10px 0 0"><div class="line"><div class="s">Вложения в авто</div><div class="a">${usd(c.total_inv_c)}</div></div><div class="line"><div class="s">+ Расходы</div><div class="a">${usd(c.total_exp_c)}</div></div><div class="line"><div><b>Полная стоимость авто</b></div><div class="a" style="font-size:17px">${usd(c.cost_c)}</div></div></div>
+    <div class="box" style="margin:10px 0 0">${c.my_investments.map(i=>`<div class="line"><div class="s">${fdate(i.date)} · вложение${i.comment?" · "+esc(i.comment):""}</div><div class="a">${usd(i.amount_c)}</div></div>`).join("")}</div>
+    <div class="s" style="margin:12px 0 4px;font-weight:700">Расходы по авто</div><div class="box" style="margin:0">${c.expenses.map(e=>`<div class="line"><div style="flex:1;min-width:0"><div class="s">${fdate(e.date)}</div>${e.comment?`<div style="white-space:pre-wrap;word-break:break-word">${esc(e.comment)}</div>`:'<div class="s">без комментария</div>'}</div><div class="a">${usd(e.amount_c)}</div></div>`).join("")||'<div class="s">Расходов нет</div>'}</div>
+    </div></div>`;
+}
+function invSecCars(d){
+  const inv=d.investor;
+  return `<div class="sect">Авто и вложения</div>
+    <div class="list">${d.cars.map(invCarBlock).join("")||'<div class="empty">Пока нет вложений в авто</div>'}</div>
+    ${inv.tg_id?`<button class="btn" id="i-addinv" style="margin-top:14px">+ Вложение в авто</button>`:'<div class="hint">Вложения можно вносить после того, как инвестор привяжется (Telegram).</div>'}
+    ${S.inv.form==="invest"?invMoneyForm("invest"):""}`;
+}
+function invMoneyForm(kind){
+  const today=new Date().toISOString().slice(0,10);
+  const a=S.adm, sold=new Set(a.cars.filter(c=>c.sale_c!=null).map(c=>c.id));
+  if (kind==="invest") return `<form class="box" id="imf" style="margin-top:12px"><div class="t1" style="margin-bottom:6px">Новое вложение</div>
+    <label>Авто из каталога</label><select class="inp" name="car_id">${carOptions(a.catalog.filter(c=>!sold.has(c.id)))}</select>
+    <label>Сумма, $</label><input class="inp" name="amount" inputmode="decimal" placeholder="например 5000">
+    <label>Дата</label><input class="inp" type="date" name="date" value="${today}">
+    <label>Комментарий</label><input class="inp" name="comment" placeholder="необязательно">
+    <button class="btn" type="submit">Записать вложение</button><button class="btn sec" type="button" id="imf-cancel">Отмена</button></form>`;
+  return `<form class="box" id="imf" style="margin-top:12px"><div class="t1" style="margin-bottom:6px">Выплата из кассы</div>
+    <label>Сумма, $</label><input class="inp" name="amount" inputmode="decimal" placeholder="например 1000">
+    <label>Дата</label><input class="inp" type="date" name="date" value="${today}">
+    <label>Комментарий</label><input class="inp" name="comment" placeholder="необязательно">
+    <button class="btn" type="submit">Записать выплату</button><button class="btn sec" type="button" id="imf-cancel">Отмена</button></form>`;
+}
+function invSecMoney(d){
+  const p=d.parts, inv=d.investor, ic={investment:"💵",return:"✅",payout:"💸"};
+  const ops=d.money_ops.map(o=>`<div class="line"><div class="ico">${ic[o.kind]}</div><div style="flex:1"><b>${esc(o.title)}${o.car?" · "+esc(o.car):""}</b><div class="s">${fdate(o.date)}${o.comment?" · "+esc(o.comment):""}</div></div>
+     <div style="white-space:nowrap"><span class="a ${o.amount_c>0?"pos":""}">${usd(o.amount_c,true)}</span>${o.id?`<button class="x" data-iop="${o.kind}:${o.id}">✕</button>`:""}</div></div>`).join("");
+  return `<div class="grid" style="margin-top:0">
+     <div class="stat"><div class="k">💼 Касса</div><div class="v">${usd(p.cash_c)}</div><div class="u">${uah(p.cash_c)}</div></div>
+     <div class="stat"><div class="k">⬇️ Внесено (вложения)</div><div class="v">${usd(p.invested_c)}</div><div class="u">${uah(p.invested_c)}</div></div>
+     <div class="stat ok"><div class="k">✅ Вернулось с продаж</div><div class="v">${usd(p.returned_c)}</div><div class="u">вложение + прибыль</div></div>
+     <div class="stat"><div class="k">⬆️ Выведено</div><div class="v">${usd(p.paid_c)}</div><div class="u">${uah(p.paid_c)}</div></div></div>
+   <div class="hint">Касса = вернулось с продаж − выведено.</div>
+   ${inv.tg_id?`<div class="acts" style="margin-top:12px"><button class="btn sec" id="i-addinv">+ Внести</button><button class="btn sec" id="i-addpay">− Вывести</button></div>`:""}
+   ${S.inv.form?invMoneyForm(S.inv.form):""}
+   <div class="sect">Операции</div><div class="box">${ops||'<div class="s">Операций пока нет</div>'}</div>`;
+}
+function expGroupBlock(g){
+  const th=carThumb(g.car_id,g);
+  return `<div class="card" style="margin-bottom:12px"><div class="cb">
+    <div style="display:flex;gap:10px;align-items:center">${thumbImg(th,64)}<div style="flex:1;min-width:0"><div class="t1" style="font-size:16px">${esc(g.title)} <span class="y">${g.year||""}</span></div>
+      <div class="s">№${g.car_id} · ${esc(g.status_text)}${g.invested?"":" · у инвестора нет доли в этом авто"}</div></div>
+      <div style="text-align:right"><div class="a" style="font-weight:800">${usd(g.total_c)}</div>${g.invested?`<div class="s">доля ${usd(g.my_c)}</div>`:""}</div></div>
+    <div class="box" style="margin:10px 0 0">${g.expenses.map(e=>`<div class="line"><div style="flex:1;min-width:0"><div class="s">${fdate(e.date)}${e.category&&e.category!=="Другое"?" · "+esc(e.category):""}</div>${e.comment?`<div style="white-space:pre-wrap;word-break:break-word">${esc(e.comment)}</div>`:'<div class="s">без комментария</div>'}</div>
+      <div style="text-align:right;white-space:nowrap"><span class="a">${usd(e.amount_c)}</span><button class="x" data-iop="expense:${e.id}">✕</button>${g.invested?`<div class="s">доля ${usd(e.my_c)}</div>`:""}</div></div>`).join("")||'<div class="s">Расходов по этому авто пока нет</div>'}</div>
+    </div></div>`;
+}
+function invSecExp(d){
+  const I=S.inv, cars=S.miniCars||[];
+  const sel=I.expCar;
+  const selCar = cars.find(c=>c.id===sel);
+  const picker = `<div class="sect" style="margin-top:4px">Авто из мини-приложения</div>
+    <div class="cpick">${cars.map(c=>`<button class="cp ${sel===c.id?"on":""}" data-ecar="${c.id}">${thumbImg(c.thumb,96)}<span>${esc(c.title)}</span><i>${c.year||""} · №${c.id}</i></button>`).join("")||'<div class="s">Список авто не загрузился</div>'}</div>`;
+  let form="", list="";
+  const groups = sel ? d.expense_groups.filter(g=>g.car_id===sel) : d.expense_groups;
+  if (sel){
+    const g=d.expense_groups.find(x=>x.car_id===sel);
+    form = `<form class="box" id="ief"><div style="display:flex;gap:10px;align-items:center;margin-bottom:6px">${thumbImg(selCar&&selCar.thumb,64)}<div><div class="t1" style="font-size:16px">${esc(selCar?selCar.title:"Авто №"+sel)} <span class="y">${selCar&&selCar.year||""}</span></div><div class="s">Расход на это авто</div></div></div>
+      <label>Сумма, $</label><input class="inp" name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="например 250" required>
+      <label>Комментарий</label><textarea class="inp" name="comment" rows="4" maxlength="1000" placeholder="что сделано, где, кому заплатили…" style="resize:vertical"></textarea>
+      ${g&&!g.invested?'<div class="hint">У этого инвестора нет доли в авто: расход запишется на авто, но на его долю не повлияет.</div>':""}
+      <button class="btn" type="submit">Записать расход</button><button class="btn sec" type="button" id="ief-clear">Показать все авто</button></form>`;
+    list = `<div class="sect">Расходы по выбранному авто</div>` + (groups.length?groups.map(expGroupBlock).join(""):'<div class="empty" style="padding:20px">Расходов по этому авто пока нет</div>');
+  } else {
+    form = `<div class="hint" style="margin:0 0 8px">Выберите авто выше — появится форма: сумма в $ и комментарий.</div>`;
+    list = `<div class="sect">Расходы по авто</div>` + (groups.length?groups.map(expGroupBlock).join(""):'<div class="empty" style="padding:20px">Расходов пока нет</div>');
+  }
+  return picker + form + list;
+}
+function invSecDebts(d, debtTot){
+  const I=S.inv, side=S.debtSide==="owed"?"owed":"owe";
+  const list=d.debts.filter(x=>x.side===side);
+  const open=list.filter(x=>x.status==="open"), paid=list.filter(x=>x.status!=="open");
+  const heroL=side==="owe"?"Я должен":"Мне должны";
+  return `<div class="pills">${[["owe","Я должен"],["owed","Мне должны"]].map(([k,l])=>`<button class="pill ${side===k?"on":""}" data-ds="${k}">${l}</button>`).join("")}</div>
+    <div class="hero"><div class="l">${heroL} · открытые</div><div class="v">${usd(debtTot(side))}</div><div class="u">${uah(debtTot(side))}</div></div>
+    ${S.debtForm?debtFormHtml():`<button class="btn" id="debt-add" style="margin:14px 0">+ Добавить долг</button>`}
+    <div class="list" style="margin-top:12px">${open.map(debtCard).join("")||(S.debtForm?"":'<div class="empty">Открытых долгов нет</div>')}</div>
+    ${paid.length?`<details class="paid"><summary>Погашенные (${paid.length})</summary><div class="list" style="margin:8px 0">${paid.map(debtCard).join("")}</div></details>`:""}
+    <div class="hint">Долг привязывается к этому инвестору. Старые долги из общей вкладки «Долги» с точно таким же именем тоже показываются здесь.</div>`;
+}
+function bindInvSec(d){
+  const I=S.inv, inv=d.investor;
+  const ai=$("#i-addinv"); if(ai) ai.onclick=()=>{I.form="invest"; renderInvestor(); const f=$("#imf"); f&&f.scrollIntoView({behavior:"smooth"});};
+  const ap=$("#i-addpay"); if(ap) ap.onclick=()=>{I.form="payout"; renderInvestor(); const f=$("#imf"); f&&f.scrollIntoView({behavior:"smooth"});};
+  const cn=$("#imf-cancel"); if(cn) cn.onclick=()=>{I.form=null; renderInvestor();};
+  const mf=$("#imf"); if(mf) mf.onsubmit=e=>{e.preventDefault(); const b=Object.fromEntries(new FormData(mf).entries()); b.tg_id=inv.tg_id; act(I.form==="payout"?"payout":"invest", b);};
+  document.querySelectorAll("[data-iop]").forEach(b=>b.onclick=()=>{const [kind,id]=b.dataset.iop.split(":"); confirmDo("Удалить операцию?",()=>act("delete_op",{kind,id}));});
+  document.querySelectorAll("[data-ecar]").forEach(b=>b.onclick=()=>{const id=+b.dataset.ecar; I.expCar = I.expCar===id?null:id; renderInvestor(); if(I.expCar){const f=$("#ief"); f&&f.scrollIntoView({behavior:"smooth",block:"center"});}});
+  const clr=$("#ief-clear"); if(clr) clr.onclick=()=>{I.expCar=null; renderInvestor();};
+  const ef=$("#ief"); if(ef) ef.onsubmit=e=>{
+    e.preventDefault();
+    const f=Object.fromEntries(new FormData(ef).entries());
+    act("expense",{car_id:I.expCar, investor_id:inv.id, category:"Другое", amount:f.amount, comment:f.comment, date:new Date().toISOString().slice(0,10)});
+  };
+  document.querySelectorAll("[data-ds]").forEach(b=>b.onclick=()=>{S.debtSide=b.dataset.ds; S.debtForm=null; renderInvestor();});
+  const da=$("#debt-add"); if(da) da.onclick=()=>{S.debtForm={mode:"add",debt:null}; renderInvestor();};
+  bindDebtForm(); bindDebtCards();
 }
 /*ACCESS-BLOCK*/
 /* ---------- login/password access ---------- */
@@ -524,9 +727,11 @@ function investorCard(i){
     `<button class="btn dng" data-acc="revoke:${i.id}">Удалить логин</button>`);
   const last = ac.last_login_ts ? " · вход " + new Date(ac.last_login_ts*1000).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) : (ac.has_login?" · ещё не входил":"");
   return `<div class="card"><div class="cb">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="t1">${esc(i.name)}</div><div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">${badges.join("")}</div></div>
+    <div class="tapzone" data-inv="${i.id}">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="t1">${esc(i.name)} <span style="color:var(--blue)">›</span></div><div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">${badges.join("")}</div></div>
     <div class="s" style="margin:4px 0 8px">${esc(nick)}${ac.has_login?" · логин: <b>"+esc(ac.login)+"</b>"+last:""}</div>
     <div class="kv"><div><div class="k">Вложено</div><div class="v">${usd(i.invested_c)}</div></div><div><div class="k">Касса</div><div class="v">${usd(i.cash_c)}</div></div><div><div class="k">Заработано</div><div class="v pos">${usd(i.earned_c,true)}</div></div></div>
+    <div class="hint" style="text-align:center;color:var(--blue);font-weight:700;margin:8px 0 2px">Открыть меню инвестора: Авто · Деньги · Расходы · Долги</div></div>
     ${btns.join("")}
     <div style="display:flex;gap:8px">${canOpen?`<button class="btn sec" data-as="${i.tg_id}">Открыть кабинет</button>`:""}<button class="btn dng" style="${canOpen?"width:auto;padding:14px 16px":""}" data-del="${i.id}">Удалить инвестора</button></div>
     ${!ac.has_login&&!tgOk&&i.phone?'<div class="hint">Либо выдайте логин и пароль, либо человек в боте @Auto_Help_app нажмёт /invest и «Поделиться номером» (тем номером, который вы указали).</div>':""}
@@ -587,7 +792,9 @@ async function act(action, body){
     const j = await api("api/admin/"+action, body);
     S.adm = j; haptic(); toast("✅ "+j.message);
     const me = await api("api/me"+(S.viewAs?"?as="+S.viewAs:"")); S.me=me.me;
+    if (S.inv){ try{ S.inv.data = await api("api/admin/investor/"+S.inv.id); }catch(e){} }
     if (String(action).indexOf("debt_")===0) S.debtForm=null;
+    if (S.inv && (action==="invest"||action==="payout")) S.inv.form=null;
     render();
     return true;
   }catch(e){ haptic("error"); toast("⚠️ "+e.message); return false; }
