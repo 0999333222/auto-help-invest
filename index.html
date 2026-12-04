@@ -112,6 +112,8 @@ label{display:block;font-size:13px;color:var(--muted);font-weight:600;margin:10p
 .cp i{font-style:normal;font-size:11px;color:var(--muted)}
 .cp.on{border-color:var(--blue);background:var(--blue-l)}
 .tapzone{cursor:pointer}
+.invbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 10px}
+.btn-mini{width:auto;margin:0;padding:8px 12px;font-size:12.5px;font-weight:800;letter-spacing:.04em;line-height:1.15;white-space:nowrap;border-radius:12px;flex:none}
 details.paid{margin-top:16px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:4px 14px 8px}
 details.paid summary{cursor:pointer;font-weight:700;color:var(--muted);padding:10px 0;list-style:none}
 details.paid summary::-webkit-details-marker{display:none}
@@ -207,12 +209,13 @@ function renderTabs(){
 }
 function render(){
   renderTabs();
-  if (tg && tg.BackButton){ (S.inv || S.car || (S.tab==="debts" && S.debtForm)) ? tg.BackButton.show() : tg.BackButton.hide(); }
+  if (tg && tg.BackButton){ (S.addCar && S.admTab==="addcar") || S.inv || S.car || (S.tab==="debts" && S.debtForm) ? tg.BackButton.show() : tg.BackButton.hide(); }
+  if (S.addCar && S.admTab==="addcar") return renderAdmin();
   if (S.inv) return renderInvestor();
   if (S.car) return renderCar();
   ({home:renderHome, cars:renderCars, hist:renderHist, admin:renderAdmin, debts:renderDebts})[S.tab]();
 }
-if (tg && tg.BackButton) tg.BackButton.onClick(()=>{ if(S.debtForm){ S.debtForm=null; render(); } else if(S.inv){ S.inv=null; render(); scrollTo(0,0); } else { S.car=null; render(); } });
+if (tg && tg.BackButton) tg.BackButton.onClick(()=>{ if(S.addCar && S.admTab==="addcar"){ closeAddCar(); } else if(S.debtForm){ S.debtForm=null; render(); } else if(S.inv){ S.inv=null; render(); scrollTo(0,0); } else { S.car=null; render(); } });
 
 function viewAsBar(){
   if (!S.admin || !S.adm) return "";
@@ -506,11 +509,19 @@ function thumbImg(src, size){
   return src ? `<img src="${src}" alt="" loading="lazy" style="width:${size}px;height:${Math.round(size*.75)}px;object-fit:cover;border-radius:8px;flex:none;background:#1c1c1e">`
              : `<div class="ico" style="width:${size}px;height:${Math.round(size*.75)}px">🚗</div>`;
 }
+function invTopBar(){
+  return `<div class="invbar"><button class="back" id="ibk" style="margin:0">‹ Инвесторы</button>
+    <button type="button" class="btn btn-mini" id="i-addcar">+ ДОБАВИТЬ АВТО</button></div>`;
+}
+function bindInvTop(){
+  const bk=$("#ibk"); if(bk) bk.onclick=()=>{S.inv=null; S.debtForm=null; if(S.addCar&&S.addCar.fromInv) S.addCar=null; render(); scrollTo(0,0);};
+  const b=$("#i-addcar"); if(b) b.onclick=()=>openAddCarForInvestor();
+}
 function renderInvestor(){
   const I = S.inv; if (!I) return;
   if (!I.data){
-    $("#view").innerHTML = `<button class="back" id="ibk">‹ Инвесторы</button>` + (I.error ? `<div class="empty">${esc(I.error)}</div>` : `<div class="empty">Загрузка…</div>`);
-    $("#ibk").onclick=()=>{S.inv=null; render();};
+    $("#view").innerHTML = invTopBar() + (I.error ? `<div class="empty">${esc(I.error)}</div>` : `<div class="empty">Загрузка…</div>`);
+    bindInvTop();
     return;
   }
   const d=I.data, inv=d.investor, p=d.parts;
@@ -530,7 +541,7 @@ function renderInvestor(){
   else if (I.sec==="exp") sec=invSecExp(d);
   else if (I.sec==="debts") sec=invSecDebts(d, debtTot);
   else if (I.sec==="hist") sec=invSecHist(d);
-  $("#view").innerHTML = `<button class="back" id="ibk">‹ Инвесторы</button>
+  $("#view").innerHTML = invTopBar() + `
    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
      <div><div class="h2" style="margin:0">${esc(inv.name)}</div><div class="s">${esc(nick)}</div></div>
      ${inv.status==="linked"?'<span class="ist linked">Telegram</span>':'<span class="ist pending">ждёт первого входа</span>'}</div>
@@ -540,7 +551,7 @@ function renderInvestor(){
    <div class="itiles">${tiles.map(([k,ic,l,sub])=>`<button class="itile ${I.sec===k?"on":""}" data-isec="${k}"><span class="ii">${ic}</span><b>${l}</b><span class="is">${esc(sub)}</span></button>`).join("")}</div>
    <button class="btn ${I.sec==="hist"?"":"sec"}" id="i-hist" style="margin:0 0 14px">История действий</button>
    <div id="isec">${sec}</div>`;
-  $("#ibk").onclick=()=>{S.inv=null; S.debtForm=null; render(); scrollTo(0,0);};
+  bindInvTop();
   document.querySelectorAll("[data-isec]").forEach(b=>b.onclick=()=>{I.sec=b.dataset.isec; I.form=null; S.debtForm=null; renderInvestor();});
   const ih=$("#i-hist"); if(ih) ih.onclick=()=>{I.sec="hist"; I.form=null; loadInvHistory(d.investor.id);};
   bindInvSec(d);
@@ -771,13 +782,36 @@ function bindAccess(){
   });
 }
 
+function addCarInvestorPrefill(){
+  const inv = (S.inv && S.inv.data && S.inv.data.investor) ||
+    ((S.adm && S.adm.investors || []).find(i=>S.inv && String(i.id)===String(S.inv.id)));
+  return inv && inv.tg_id != null ? String(inv.tg_id) : "";
+}
+function openAddCarForInvestor(){
+  const tg1 = addCarInvestorPrefill();
+  if (!tg1){ toast("Сначала привяжите инвестора (Telegram или логин), чтобы указать, чьи деньги"); return; }
+  S.tab="admin";
+  openAddCar({fromInv:S.inv && S.inv.id, tg1:tg1});
+}
 function openAddCar(pre){
   const today=new Date().toISOString().slice(0,10);
-  S.addCar = Object.assign({carId:null,q:"",price:"",date:today,comment:"",tg1:"",amt1:"",tg2:"",amt2:"",mode:"new",existing:null}, pre||{});
+  S.addCar = Object.assign({carId:null,q:"",price:"",date:today,comment:"",tg1:"",amt1:"",tg2:"",amt2:"",mode:"new",existing:null,fromInv:null}, pre||{});
   S.admTab="addcar";
-  loadMiniCars().then(()=>renderAdmin());
-  renderAdmin();
-  scrollTo(0,0);
+  S.tab="admin";
+  const go=()=>{ loadMiniCars().then(()=>render()); render(); scrollTo(0,0); };
+  if (!S.adm){ api("api/admin").then(j=>{S.adm=j; go();}).catch(e=>toast(e.message)); return; }
+  go();
+}
+function closeAddCar(){
+  const backTo = S.addCar && S.addCar.fromInv;
+  S.addCar=null;
+  if (backTo){
+    S.admTab="investors";
+    if (!S.inv) S.inv={id:backTo, data:null, sec:"cars"};
+    render(); scrollTo(0,0); return;
+  }
+  S.admTab="cars";
+  render();
 }
 function bindAddCar(){
   const ac=$("#acc-addcar"); if(ac) ac.onclick=()=>openAddCar();
@@ -790,8 +824,11 @@ function bindAddCar(){
     const el=f.querySelector('[name="'+k+'"]'); if(!el) return;
     el.oninput=el.onchange=()=>{st[k]=el.value; if(k==="amt1"||k==="amt2"||k==="tg1"||k==="tg2"||k==="price") updateAddCarShares();};
   });
-  const clr=$("#acf-clear"); if(clr) clr.onclick=()=>openAddCar();
-  const back=$("#acf-back"); if(back) back.onclick=()=>{S.addCar=null; S.admTab="cars"; renderAdmin();};
+  const clr=$("#acf-clear"); if(clr) clr.onclick=()=>{
+    const keep = S.addCar && S.addCar.fromInv ? {fromInv:S.addCar.fromInv, tg1:S.addCar.tg1} : null;
+    openAddCar(keep);
+  };
+  const back=$("#acf-back"); if(back) back.onclick=()=>closeAddCar();
   const go=$("#acf-exist"); if(go) go.onclick=()=>{st.mode="add_investor"; renderAdmin();};
   f.onsubmit=e=>{e.preventDefault(); submitAddCar();};
 }
@@ -916,8 +953,18 @@ async function submitAddCar(){
     }
     if (!r.ok || j.ok===false) throw new Error(j.error || "Ошибка "+r.status);
     S.adm=j; haptic(); toast("✅ "+j.message);
-    S.addCar=null; S.admTab="cars";
+    const backTo = st.fromInv;
+    S.addCar=null;
     try{ const me=await api("api/me"+(S.viewAs?"?as="+S.viewAs:"")); S.me=me.me; }catch(e){}
+    if (backTo){
+      S.admTab="investors";
+      if (!S.inv) S.inv={id:backTo, data:null, sec:"cars"};
+      else S.inv.sec="cars";
+      await refreshInvestor();
+      scrollTo(0,0);
+      return;
+    }
+    S.admTab="cars";
     render();
   }catch(e){ haptic("error"); toast("⚠️ "+e.message); }
 }
@@ -1003,7 +1050,18 @@ async function act(action, body){
     if (S.inv){ try{ S.inv.data = await api("api/admin/investor/"+S.inv.id); }catch(e){} }
     if (String(action).indexOf("debt_")===0) S.debtForm=null;
     if (S.inv && (action==="invest"||action==="payout")) S.inv.form=null;
-    if (action==="add_car"){ S.addCar=null; S.admTab="cars"; }
+    if (action==="add_car"){
+      const backTo=S.addCar && S.addCar.fromInv;
+      S.addCar=null;
+      if (backTo){
+        S.admTab="investors";
+        if (!S.inv) S.inv={id:backTo, data:null, sec:"cars"};
+        else S.inv.sec="cars";
+        await refreshInvestor();
+        return true;
+      }
+      S.admTab="cars";
+    }
     render();
     return true;
   }catch(e){ haptic("error"); toast("⚠️ "+e.message); return false; }
