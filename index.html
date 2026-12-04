@@ -121,6 +121,7 @@ const API = (function(){
   const a = (new URLSearchParams(location.search).get("api")||"").trim().replace(/\/+$/,"");
   if (/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(a)) return a + "/inv/";
   if (/\/inv\/?$/.test(location.pathname) && !/github\.io$/.test(location.hostname)) return "";
+  if (/github\.io$/.test(location.hostname)) return "https://173-242-48-163.sslip.io/inv/";
   return null;
 })();
 function initData(){
@@ -150,10 +151,11 @@ function toast(t){ const el=document.createElement("div"); el.className="toast";
 function haptic(t){ try{ tg && tg.HapticFeedback.notificationOccurred(t||"success"); }catch(e){} }
 
 async function api(path, body){
-  const opt = {headers:{"X-Init-Data":initData()}};
+  const tk = getToken(); const opt = {headers: tk ? {"Authorization":"Bearer "+tk} : {"X-Init-Data":initData()}};
   if (body){ opt.method="POST"; opt.headers["Content-Type"]="application/json"; opt.body=JSON.stringify(body); }
   const r = await fetch(API + path, opt);
   let j = {}; try{ j = await r.json(); }catch(e){}
+  if (r.status===401 && tk && path!=="api/logout"){ setToken(""); }
   if (!r.ok || j.ok===false) throw new Error(j.error || (r.status===401?"Откройте кабинет из Telegram":r.status===403?"Доступ только для инвесторов AUTO-HELP":"Ошибка "+r.status));
   return j;
 }
@@ -168,11 +170,11 @@ async function load(){
     S.admin=j.admin; S.me=j.me; if (j.me) S.rate=j.me.rate;
     if (S.admin && !S.adm){ S.adm = await api("api/admin"); }
     if (!S.me && S.admin && S.tab==="home" && !S.viewAs) S.tab="admin";
+    renderLogout();
     $("#hi").textContent = S.me && S.me.investor.name ? (S.viewAs?"Просмотр: ":"")+S.me.investor.name : (S.admin?"Администратор":"Кабинет инвестора");
     render();
   }catch(e){
-    $("#view").innerHTML = `<div class="empty"><div style="font-size:44px">🔒</div><div style="font-weight:700;margin:8px 0 4px;color:var(--text)">${esc(e.message)}</div>Если вы инвестор, напишите менеджеру AUTO-HELP.</div>`;
-    $("#tabs").innerHTML="";
+    renderLogout(); renderLogin(/Откройте кабинет из Telegram/.test(e.message)?"":e.message);
   }
 }
 
@@ -420,18 +422,8 @@ function renderAdmin(){
   const tabs=[["investors","Инвесторы"],["cars","Авто"],["add","Внести"]];
   let body="";
   if (S.admTab==="investors"){
-    body = (a.investors.length? a.investors.map(i=>{
-      const linked = i.status==="linked" && i.tg_id;
-      const nick = i.phone ? i.phone : (i.username ? "@"+i.username : (i.tg_id ? "телефон не указан · ID "+i.tg_id : "телефон не указан"));
-      const st = linked ? "привязан" : "ждёт первого входа";
-      return `<div class="card"><div class="cb">
-       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="t1">${esc(i.name)}</div><span class="ist ${linked?"linked":"pending"}">${st}</span></div>
-       <div class="s" style="margin:4px 0 8px">${esc(nick)}</div>
-       <div class="kv"><div><div class="k">Вложено</div><div class="v">${usd(i.invested_c)}</div></div><div><div class="k">Касса</div><div class="v">${usd(i.cash_c)}</div></div><div><div class="k">Заработано</div><div class="v pos">${usd(i.earned_c,true)}</div></div></div>
-       <div style="display:flex;gap:8px">${linked?`<button class="btn sec" data-as="${i.tg_id}">Открыть кабинет</button>`:""}<button class="btn dng" style="width:auto;padding:14px 16px" data-del="${i.id}">Удалить</button></div>
-       ${linked?"":'<div class="hint">Доступ откроется, когда человек в боте @Auto_Help_app нажмёт /invest и кнопку «Поделиться номером» (тем номером, который вы указали).</div>'}
-       </div></div>`;
-    }).join("") : '<div class="empty">Инвесторов пока нет — добавьте во вкладке «Внести»</div>');
+    body = (a.investors.length? a.investors.map(investorCard).join("") : '<div class="empty">Инвесторов пока нет — нажмите «Добавить инвестора»</div>');
+    body = accessTopBar() + body;
   } else if (S.admTab==="cars"){
     body = a.cars.length? a.cars.map(c=>`<div class="card"><div class="ph">${photo(c)}<span class="badge ${c.status}">${esc(c.status_text)}</span></div><div class="cb">
       <div class="t1">${esc(c.title)} <span class="y">${c.year||""} · №${c.id}</span></div>
@@ -449,7 +441,120 @@ function renderAdmin(){
   document.querySelectorAll("[data-op]").forEach(b=>b.onclick=()=>{const [kind,id]=b.dataset.op.split(":"); confirmDo("Удалить операцию?",()=>act("delete_op",{kind,id}));});
   document.querySelectorAll("[data-unsale]").forEach(b=>b.onclick=()=>confirmDo("Отменить продажу?",()=>act("unsale",{car_id:b.dataset.unsale})));
   document.querySelectorAll("[data-sell]").forEach(b=>b.onclick=()=>{S.admTab="add"; S.form="sale"; S.preCar=b.dataset.sell; renderAdmin();});
-  bindForm();
+  bindForm(); bindAccess();
+}
+/*ACCESS-BLOCK*/
+/* ---------- login/password access ---------- */
+const TOKEN_KEY = "ahi_token";
+function getToken(){ try{ return localStorage.getItem(TOKEN_KEY)||""; }catch(e){ return ""; } }
+function setToken(t){ try{ t ? localStorage.setItem(TOKEN_KEY,t) : localStorage.removeItem(TOKEN_KEY); }catch(e){} }
+function renderLogout(){
+  let b = document.getElementById("lo");
+  if (!getToken()){ if (b) b.remove(); return; }
+  if (!b){ b = document.createElement("button"); b.id="lo"; b.textContent="Выйти"; b.style.cssText="margin-left:auto;font-weight:700;font-size:14px;color:var(--blue);padding:8px 4px"; document.querySelector(".hdr").appendChild(b); }
+  b.onclick = async ()=>{ try{ await api("api/logout", {}); }catch(e){} setToken(""); S.me=null; S.adm=null; S.admin=false; S.tab="home"; S.car=null; renderLogout(); renderLogin(""); };
+}
+function renderLogin(msg){
+  $("#tabs").innerHTML=""; $("#hi").textContent="Вход для инвесторов";
+  const inTg = !!(tg && tg.initData);
+  $("#view").innerHTML = `<div style="max-width:420px;margin:24px auto 0">
+    <div style="text-align:center;font-size:44px">🔐</div>
+    <div class="h2" style="text-align:center">Вход в кабинет</div>
+    ${msg?`<div class="hint" style="text-align:center;margin:0 0 8px;color:var(--bad)">${esc(msg)}</div>`:""}
+    <form class="box" id="lf" autocomplete="on">
+      <label>Логин</label><input class="inp" name="login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+      <label>Пароль</label><input class="inp" name="password" type="password" autocomplete="current-password" required>
+      <button class="btn" type="submit" id="lb">Войти</button>
+    </form>
+    <div class="hint" style="text-align:center">Логин и пароль выдаёт менеджер AUTO-HELP.${inTg?"":" Вход работает и в обычном браузере."}</div></div>`;
+  const f = $("#lf");
+  f.onsubmit = async e=>{
+    e.preventDefault(); const b=$("#lb"); b.disabled=true; b.textContent="Входим…";
+    try{
+      const j = await api("api/login", {login:f.login.value.trim(), password:f.password.value});
+      setToken(j.token); S.me=null; S.adm=null; S.tab="home"; S.car=null; haptic(); load();
+    }catch(err){ haptic("error"); renderLogin(err.message); }
+  };
+}
+/* ---------- admin: access management ---------- */
+function copyText(t){
+  const done=()=>toast("📋 Скопировано");
+  const fb=()=>{ const a=document.createElement("textarea"); a.value=t; a.style.cssText="position:fixed;opacity:0"; document.body.appendChild(a); a.select(); try{ document.execCommand("copy"); done(); }catch(e){ toast("Не удалось скопировать — выделите вручную"); } a.remove(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, fb); else fb();
+}
+function credText(c){ return `AUTO-HELP INVEST\nВход: ${c.url}\nЛогин: ${c.login}\nПароль: ${c.password}`; }
+function accessTopBar(){
+  let h = `<button class="btn" id="acc-new" style="margin:0 0 12px">+ Добавить инвестора</button>`;
+  if (S.cred){
+    const c=S.cred;
+    h = `<div class="card" style="border-color:var(--ok)"><div class="cb">
+      <div class="t1">🔑 Доступ: ${esc(c.name||"инвестор")}</div>
+      <div class="hint" style="color:var(--warn);font-weight:700">Пароль показан один раз. Скопируйте и передайте инвестору — потом его увидеть нельзя (можно только сбросить).</div>
+      <div class="box" style="margin:10px 0 0">
+        <div class="line"><div><div class="s">Ссылка для входа</div><b style="word-break:break-all">${esc(c.url)}</b></div></div>
+        <div class="line"><div><div class="s">Логин</div><b>${esc(c.login)}</b></div></div>
+        <div class="line"><div><div class="s">Пароль</div><b style="font-family:ui-monospace,Menlo,monospace;font-size:18px;letter-spacing:.5px">${esc(c.password)}</b></div></div>
+      </div>
+      <button class="btn" id="cred-copy">📋 Скопировать всё</button>
+      <div style="display:flex;gap:8px"><button class="btn sec" id="cred-copy-pw">Пароль</button><button class="btn sec" id="cred-copy-login">Логин</button></div>
+      <button class="btn dng" id="cred-hide">Готово, скрыть</button>
+    </div></div>` + h;
+  }
+  return h;
+}
+function accessForm(){
+  return `<label>Имя</label><input class="inp" name="name" placeholder="Имя Фамилия" required>
+    <label>Телефон (необязательно)</label><input class="inp" name="phone" placeholder="+380999333222" inputmode="tel" autocomplete="off">
+    <label>Логин (необязательно)</label><input class="inp" name="login" placeholder="создастся автоматически" autocapitalize="none" autocomplete="off">
+    <div class="hint">Нажмите «Создать» — появятся логин и случайный пароль. Пароль показывается один раз, скопируйте его кнопкой. Телефон нужен, только если человек будет входить ещё и через Telegram: если номер уже есть у бота, доступ откроется сразу.</div>
+    <button class="btn" type="submit">Создать и выдать доступ</button>`;
+}
+function investorCard(i){
+  const ac = i.access||{}; const tgOk = ac.telegram;
+  const nick = i.phone ? i.phone : (i.username ? "@"+i.username : (tgOk ? "ID "+i.tg_id : "без телефона"));
+  const badges = [];
+  if (ac.has_login) badges.push(ac.blocked ? '<span class="ist pending">заблокирован</span>' : '<span class="ist linked">логин активен</span>');
+  if (tgOk) badges.push('<span class="ist linked">Telegram</span>');
+  if (!ac.has_login && !tgOk) badges.push('<span class="ist pending">ждёт первого входа</span>');
+  const canOpen = i.tg_id!=null && i.status==="linked";
+  const btns = [];
+  if (!ac.has_login) btns.push(`<button class="btn sec" data-acc="grant:${i.id}">🔑 Выдать логин и пароль</button>`);
+  else btns.push(`<button class="btn sec" data-acc="reset:${i.id}">Сбросить пароль</button>`,
+    `<button class="btn sec" data-acc="${ac.blocked?"unblock":"block"}:${i.id}">${ac.blocked?"Разблокировать":"Заблокировать"}</button>`,
+    `<button class="btn dng" data-acc="revoke:${i.id}">Удалить логин</button>`);
+  const last = ac.last_login_ts ? " · вход " + new Date(ac.last_login_ts*1000).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) : (ac.has_login?" · ещё не входил":"");
+  return `<div class="card"><div class="cb">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div class="t1">${esc(i.name)}</div><div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">${badges.join("")}</div></div>
+    <div class="s" style="margin:4px 0 8px">${esc(nick)}${ac.has_login?" · логин: <b>"+esc(ac.login)+"</b>"+last:""}</div>
+    <div class="kv"><div><div class="k">Вложено</div><div class="v">${usd(i.invested_c)}</div></div><div><div class="k">Касса</div><div class="v">${usd(i.cash_c)}</div></div><div><div class="k">Заработано</div><div class="v pos">${usd(i.earned_c,true)}</div></div></div>
+    ${btns.join("")}
+    <div style="display:flex;gap:8px">${canOpen?`<button class="btn sec" data-as="${i.tg_id}">Открыть кабинет</button>`:""}<button class="btn dng" style="${canOpen?"width:auto;padding:14px 16px":""}" data-del="${i.id}">Удалить инвестора</button></div>
+    ${!ac.has_login&&!tgOk&&i.phone?'<div class="hint">Либо выдайте логин и пароль, либо человек в боте @Auto_Help_app нажмёт /invest и «Поделиться номером» (тем номером, который вы указали).</div>':""}
+    </div></div>`;
+}
+async function accessCall(op, body){
+  try{
+    const j = await api("api/admin/access/"+op, body);
+    S.adm = j; haptic(); toast("✅ "+j.message);
+    S.cred = j.credentials || (op==="create"||op==="grant"||op==="reset" ? S.cred : null);
+    if (j.credentials) S.admTab="investors";
+    renderTabs(); renderAdmin(); if (j.credentials) scrollTo(0,0);
+    return true;
+  }catch(e){ haptic("error"); toast("⚠️ "+e.message); return false; }
+}
+async function accessCreate(body){ S.cred=null; await accessCall("create", {name:body.name||"", phone:body.phone||"", login:body.login||""}); }
+function bindAccess(){
+  const nb=$("#acc-new"); if(nb) nb.onclick=()=>{S.admTab="add"; S.form="investor_add"; renderAdmin(); scrollTo(0,0);};
+  const c=S.cred;
+  const b1=$("#cred-copy"); if(b1) b1.onclick=()=>copyText(credText(c));
+  const b2=$("#cred-copy-pw"); if(b2) b2.onclick=()=>copyText(c.password);
+  const b3=$("#cred-copy-login"); if(b3) b3.onclick=()=>copyText(c.login);
+  const b4=$("#cred-hide"); if(b4) b4.onclick=()=>{S.cred=null; renderAdmin();};
+  document.querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>{
+    const [op,id]=b.dataset.acc.split(":");
+    const q={grant:"Создать логин и пароль для этого инвестора?",reset:"Сбросить пароль? Старый перестанет работать, инвестор будет разлогинен.",block:"Заблокировать вход по паролю?",unblock:"Разблокировать вход?",revoke:"Удалить логин? Вход по паролю закроется (данные инвестора останутся)."}[op];
+    S.cred=null; confirmDo(q, ()=>accessCall(op,{id}));
+  });
 }
 function confirmDo(q, fn){ if (tg && tg.showConfirm) tg.showConfirm(q, ok=>ok&&fn()); else if (confirm(q)) fn(); }
 function carOptions(list, sel){ return list.map(c=>`<option value="${c.id}" ${String(sel)===String(c.id)?"selected":""}>№${c.id} · ${esc(c.title)} ${c.year||""}${c.active===false?" (снято)":""}</option>`).join(""); }
@@ -458,7 +563,7 @@ function invLabel(i){ return esc(i.name)+(i.phone?" · "+esc(i.phone):(i.usernam
 function invOptions(){ return linkedInvestors().map(i=>`<option value="${i.tg_id}">${invLabel(i)}</option>`).join(""); }
 function adminForm(){
   const a=S.adm, f=S.form, today=new Date().toISOString().slice(0,10);
-  const forms=[["invest","Вложение"],["expense","Расход"],["sale","Продажа"],["payout","Выплата"],["investor_add","Инвестор"]];
+  const forms=[["invest","Вложение"],["expense","Расход"],["sale","Продажа"],["payout","Выплата"],["investor_add","Новый инвестор"]];
   const soldIds = new Set(a.cars.filter(c=>c.sale_c!=null).map(c=>c.id));
   const date=`<label>Дата</label><input class="inp" type="date" name="date" value="${today}">`;
   const amount=(l)=>`<label>${l||"Сумма, $"}</label><input class="inp" name="amount" inputmode="decimal" placeholder="например 5000 или 230000 грн">`;
@@ -467,7 +572,7 @@ function adminForm(){
   if (f==="expense") h=`<label>Авто</label><select class="inp" name="car_id">${carOptions(a.cars.length?a.cars:a.catalog)}</select><label>Категория</label><select class="inp" name="category">${a.categories.map(c=>`<option>${c}</option>`).join("")}</select>${amount()}${date}<label>Комментарий</label><input class="inp" name="comment" placeholder="например: бампер, капот">`;
   if (f==="sale") h=`<label>Авто</label><select class="inp" name="car_id">${carOptions(a.cars.filter(c=>c.sale_c==null), S.preCar)}</select><label>Цена продажи, $</label><input class="inp" name="price" inputmode="decimal" placeholder="например 12500">${date}<div class="hint">Прибыль = цена продажи − вложения − расходы, делится по долям вложений.</div>`;
   if (f==="payout") h=`<label>Инвестор</label><select class="inp" name="tg_id">${linkedInvestors().map(i=>`<option value="${i.tg_id}">${invLabel(i)} · касса ${usd(i.cash_c)}</option>`).join("")}</select>${amount("Сумма выплаты, $")}${date}<label>Комментарий</label><input class="inp" name="comment" placeholder="необязательно">`;
-  if (f==="investor_add") h=`<label>Телефон</label><input class="inp" name="phone" placeholder="+380999333222" inputmode="tel" autocomplete="off"><label>Имя</label><input class="inp" name="name" placeholder="Имя Фамилия"><div class="hint">Укажите украинский номер: +380999333222, 0999333222 или 099-933-32-22. Если этот номер уже есть у бота — доступ откроется сразу. Если нет — человек должен в боте @Auto_Help_app нажать /invest и «Поделиться номером».</div>`;
+  if (f==="investor_add") h=accessForm();
   const need = (f==="invest"||f==="payout") && !linkedInvestors().length;
   return `<div class="pills">${forms.map(([k,l])=>`<button class="pill ${f===k?"on":""}" data-form="${k}">${l}</button>`).join("")}</div>
     <form class="box" id="af">${need?'<div class="s">Чтобы внести вложение или выплату, нужен инвестор со статусом «привязан» (человек уже поделился номером в боте). Добавить можно во вкладке «Инвестор».</div>':h}${need?"":'<button class="btn" type="submit">Сохранить</button>'}</form>`;
@@ -475,7 +580,7 @@ function adminForm(){
 function bindForm(){
   document.querySelectorAll("[data-form]").forEach(b=>b.onclick=()=>{S.form=b.dataset.form; S.preCar=null; renderAdmin();});
   const fm=$("#af"); if(!fm) return;
-  fm.onsubmit=e=>{e.preventDefault(); const body=Object.fromEntries(new FormData(fm).entries()); act(S.form==="sale"?"sale":S.form, body);};
+  fm.onsubmit=e=>{e.preventDefault(); const body=Object.fromEntries(new FormData(fm).entries()); if(S.form==="investor_add") return accessCreate(body); act(S.form==="sale"?"sale":S.form, body);};
 }
 async function act(action, body){
   try{
