@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>AUTO-HELP INVEST</title>
+<!-- invest-ui 2026-12-05-header-edit -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 @font-face{font-family:"Exo 2";font-style:italic;font-weight:800;font-display:swap;src:url("fonts/exo2-italic-800.ttf") format("truetype")}
@@ -123,6 +124,28 @@ details.paid summary{cursor:pointer;font-weight:700;color:var(--muted);padding:1
 details.paid summary::-webkit-details-marker{display:none}
 details.paid summary::before{content:"▸ ";color:var(--blue)}
 details.paid[open] summary::before{content:"▾ "}
+
+.chead{display:flex;gap:12px;align-items:flex-start;padding:12px 14px 4px}
+.cthumb{position:relative;width:100px;height:100px;flex:none;border-radius:12px;overflow:hidden;background:#1c1c1e;padding:0}
+.cthumb .ph{width:100%;height:100%;aspect-ratio:auto;border-radius:0}
+.cthumb .ph img.pic{object-fit:cover}
+.cthumb .ph img.bg{filter:blur(10px) saturate(1.08);transform:scale(1.2)}
+.cthumb .ph .noph{font-size:36px}
+.chead-txt{flex:1;min-width:0;padding-top:1px}
+.chead-txt .t1{font-size:17px;line-height:1.25}
+.chead .badge{position:static;display:inline-block;margin-top:8px;left:auto;top:auto}
+.cedit-wrap{margin-top:12px}
+.cdet{border:1px solid var(--line);border-radius:var(--r);margin-top:10px;background:var(--card);overflow:hidden}
+.cdet-h{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:10px 12px;text-align:left}
+.cdet-h .lab{font-size:13.5px;color:var(--muted);font-weight:700;line-height:1.3}
+.cdet-h .tog{display:inline-flex;align-items:center;gap:4px;color:var(--blue);font-weight:700;font-size:13px;white-space:nowrap;flex:none}
+.cdet-b{padding:0 12px 12px}
+.lb{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:20px}
+.lb img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+.lb .lbx{position:absolute;top:8px;right:12px;color:#fff;font-size:28px;font-weight:700;line-height:1;padding:8px}
+.lb .lbn{position:absolute;top:50%;transform:translateY(-50%);color:#fff;font-size:36px;padding:16px 10px}
+.lb .lbn.prev{left:0}.lb .lbn.next{right:0}
+.erow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 </style>
 </head>
 <body>
@@ -160,7 +183,7 @@ function applyTheme(){
 if (tg){ tg.ready(); tg.expand(); tg.onEvent && tg.onEvent("themeChanged", applyTheme); }
 applyTheme();
 
-const S = {inv:null, miniCars:null, addCar:null, admin:false, me:null, adm:null, tab:"home", car:null, viewAs:"", form:"invest", admTab:"investors", debtSide:"owe", debtForm:null, rate:46};
+const S = {inv:null, miniCars:null, addCar:null, admin:false, me:null, adm:null, tab:"home", car:null, viewAs:"", form:"invest", admTab:"investors", debtSide:"owe", debtForm:null, rate:46, openDetails:{}, carEdit:null, lb:null};
 const $ = s => document.querySelector(s);
 const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 function usd(c, sign){ if(c==null) return "—"; const v=Math.abs(c)/100; let t=v.toLocaleString("ru-RU",{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}).replace(/,/g,"."); return (c<0?"−":(sign&&c>0?"+":""))+"$"+t; }
@@ -232,6 +255,48 @@ function photo(c, i){
   const src = c.photos && c.photos[i||0] ? API + c.photos[i||0] : null;
   return src ? `<img class="bg" src="${src}" alt="" loading="lazy"><img class="pic" src="${src}" alt="" loading="lazy">` : `<div class="noph">🚗</div>`;
 }
+function carNo(c){ return c.number || c.id; }
+function carHead(c, opts){
+  opts = opts || {};
+  const sold = c.status==="sold";
+  const contrib = opts.contrib ? `<div class="s" style="margin-top:6px">Вклад инвестора: <b>${usd(c.my_inv_c)}</b>${c.my_charged_c?" (вложение "+usdN(c.my_own_inv_c)+" + расход "+usdN(c.my_charged_c)+")":""}</div>` : "";
+  const soldbar = sold && opts.soldbar ? `<div class="pf ${c.my_profit_c<0?"neg":""}" style="margin-top:8px"><span>Заработок · вернулось в кассу ${usd(c.my_returned_c)}</span><span>${usd(c.my_profit_c,true)}</span></div>` : "";
+  return `<div class="chead">
+    <button type="button" class="cthumb" data-lb="${c.id}" aria-label="Открыть фото"><div class="ph">${photo(c)}</div></button>
+    <div class="chead-txt">
+      <div class="t1">${esc(c.title)} <span class="y">${c.year||""}${c.year?" · ":""}№${esc(String(carNo(c)))}</span></div>
+      ${contrib}${soldbar}
+      <span class="badge ${c.status}">${esc(c.status_text)}</span>
+    </div>
+  </div>`;
+}
+function photoSrc(c, i){ return c.photos && c.photos[i||0] ? API + c.photos[i||0] : null; }
+function openLightbox(id, i){
+  const car = admCar(id) || ((S.me&&S.me.cars)||[]).find(x=>x.id===+id) || ((S.inv&&S.inv.data&&S.inv.data.cars)||[]).find(x=>x.id===+id);
+  if (!car) return;
+  const photos = (car.photos&&car.photos.length)?car.photos:[];
+  S.lb = {id:+id, i: Math.max(0, Math.min(i||0, Math.max(0, photos.length-1)))};
+  renderLightbox();
+}
+function renderLightbox(){
+  const old=document.getElementById("lb"); if(old) old.remove();
+  if(!S.lb) return;
+  const car = admCar(S.lb.id) || ((S.me&&S.me.cars)||[]).find(x=>x.id===S.lb.id) || ((S.inv&&S.inv.data&&S.inv.data.cars)||[]).find(x=>x.id===S.lb.id);
+  if(!car){ S.lb=null; return; }
+  const n=(car.photos||[]).length;
+  const src=photoSrc(car, S.lb.i);
+  const nav = n>1 ? `<button type="button" class="lbn prev" id="lb-prev">‹</button><button type="button" class="lbn next" id="lb-next">›</button>` : "";
+  const box=document.createElement("div"); box.className="lb"; box.id="lb";
+  box.innerHTML = `${src?`<img src="${src}" alt="">`:'<div style="color:#fff;font-size:64px">🚗</div>'}<button type="button" class="lbx" id="lb-x">×</button>${nav}`;
+  document.body.appendChild(box);
+  const close=()=>{S.lb=null; box.remove();};
+  box.onclick=e=>{ if(e.target===box) close(); };
+  const x=$("#lb-x"); if(x) x.onclick=close;
+  const prev=$("#lb-prev"), next=$("#lb-next");
+  if(prev) prev.onclick=e=>{e.stopPropagation(); S.lb.i=(S.lb.i-1+n)%n; renderLightbox();};
+  if(next) next.onclick=e=>{e.stopPropagation(); S.lb.i=(S.lb.i+1)%n; renderLightbox();};
+}
+function bindLightbox(){ document.querySelectorAll("[data-lb]").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation(); openLightbox(b.dataset.lb,0);}); }
 function partnersHint(c){
   const n=c.partners||1;
   if (n<=1) return "";
@@ -284,9 +349,7 @@ function renderCar(){
   if (!c) { S.car=null; return render(); }
   const sold=c.status==="sold";
   $("#view").innerHTML = `<button class="back" id="bk">‹ Назад</button>
-   <div class="gal" id="gal">${(c.photos.length?c.photos:[null]).map((p,i)=>`<div class="ph">${photo(c,i)}${i===0?`<span class="badge ${c.status}">${esc(c.status_text)}</span>`:""}</div>`).join("")}</div>
-   ${c.photos.length>1?`<div class="dots" id="dots">1 / ${c.photos.length}</div>`:""}
-   <div class="t1" style="font-size:20px;margin-top:10px">${esc(c.title)} <span class="y">${c.year||""}</span></div>
+   <div class="card" style="margin-bottom:12px">${carHead(c,{contrib:true})}</div>
    ${c.price_usd&&!sold?`<div class="hint">Цена в каталоге: $${Number(c.price_usd).toLocaleString("ru-RU")}</div>`:""}
    ${partnersHint(c)}
    ${c.my_charged_c?`<div class="hint" style="margin:6px 0 0">Мой вклад ${usd(c.my_inv_c)} = вложение ${usdN(c.my_own_inv_c)} + мои расходы ${usdN(c.my_charged_c)}</div>`:""}
@@ -307,7 +370,7 @@ function renderCar(){
    <div class="box">${c.my_investments.map(i=>`<div class="line"><div class="ico">💵</div><div style="flex:1"><b>Вложение</b><div class="s">${fdate(i.date)}${i.comment?" · "+esc(i.comment):""}</div></div><div class="a">${usd(i.amount_c)}</div></div>`).join("")}
      <div class="line"><div class="s">Всего вложено в авто (все инвесторы)</div><div class="a">${usd(c.total_inv_c)}</div></div></div>`;
   $("#bk").onclick=()=>{S.car=null; render();};
-  const g=$("#gal"), d=$("#dots"); if(g&&d) g.onscroll=()=>{d.textContent=`${Math.round(g.scrollLeft/g.clientWidth)+1} / ${c.photos.length}`;};
+  bindLightbox();
 }
 function renderHist(){
   const h=S.me.history;
@@ -465,10 +528,8 @@ function renderAdmin(){
     body = (a.investors.length? a.investors.map(investorCard).join("") : '<div class="empty">Инвесторов пока нет — нажмите «Добавить инвестора»</div>');
     body = accessTopBar() + body;
   } else if (S.admTab==="cars"){
-    body = `<button class="btn" id="acc-addcar" style="margin:0 0 12px">+ Добавить авто</button>` + (a.cars.length? a.cars.map(c=>`<div class="card"><div class="ph">${photo(c)}<span class="badge ${c.status}">${esc(c.status_text)}</span></div><div class="cb">
-      <div class="t1">${esc(c.title)} <span class="y">${c.year||""} · №${c.id}</span></div>
-      ${c.sale_c!=null?`<div class="pf ${c.profit_c<0?"neg":""}"><span>Заработок по авто</span><span>${usd(c.profit_c,true)}</span></div>`:""}
-      <details style="margin-top:8px"><summary class="s">Операции (удалить ошибочную)</summary>${[...c.investments,...c.expenses].map(o=>`<div class="line"><div class="s">${fdate(o.date)} · ${o.kind==="investment"?"Вложение "+esc((a.investors.find(i=>i.tg_id===o.tg_id)||{}).name||o.tg_id):esc(o.category)} ${esc(o.comment)}</div><div><span class="a">${usd(o.amount_c)}</span><button class="x" data-op="${o.kind}:${o.id}">✕</button></div></div>`).join("")}</details>
+    body = `<button class="btn" id="acc-addcar" style="margin:0 0 12px">+ Добавить авто</button>` + (a.cars.length? a.cars.map(c=>`<div class="card">${carHead(c)}
+      <div class="cb">${c.sale_c!=null?`<div class="pf ${c.profit_c<0?"neg":""}" style="margin-top:4px"><span>Заработок по авто</span><span>${usd(c.profit_c,true)}</span></div>`:""}
       ${carPeople(c)}
       ${carActions(c.id)}
       </div></div>`).join("") : '<div class="empty">Пока нет авто с вложениями</div>');
@@ -542,12 +603,96 @@ function carFormHtml(car){
 function carActions(id){
   const car=admCar(id); if(!car) return "";
   const sold=car.sale_c!=null;
-  const btns=`<div class="cacts"><button class="btn dng" data-cdel="${car.id}">УДАЛИТЬ</button>
+  const btns=`<div class="cedit-wrap"><button class="btn sec" data-cedit="${car.id}">РЕДАКТИРОВАТЬ</button>
+     <div class="cacts"><button class="btn dng" data-cdel="${car.id}">УДАЛИТЬ</button>
      <button class="btn sec" data-cexp="${car.id}">ДОБАВИТЬ РАСХОД</button>
-     ${sold?`<button class="btn sec" data-unsale="${car.id}">ОТМЕНИТЬ ПРОДАЖУ</button>`:`<button class="btn ok" data-csale="${car.id}">ПРОДАН</button>`}</div>`;
-  return btns + (S.carForm && S.carForm.id===car.id ? carFormHtml(car) : "");
+     ${sold?`<button class="btn sec" data-unsale="${car.id}">ОТМЕНИТЬ ПРОДАЖУ</button>`:`<button class="btn ok" data-csale="${car.id}">ПРОДАН</button>`}</div></div>`;
+  let extra="";
+  if (S.carEdit && S.carEdit.id===car.id) extra += carEditHtml(car);
+  else if (S.carForm && S.carForm.id===car.id) extra += carFormHtml(car);
+  return btns + extra;
+}
+function openCarEdit(id){
+  const car=admCar(id); if(!car) return;
+  S.carForm=null;
+  const money=v=>{ const n=Number(v); return isFinite(n)?String(n/100):""; };
+  S.carEdit={
+    id:car.id,
+    title:car.title||"",
+    year:car.year||"",
+    number:String(car.number||car.id),
+    status:car.status||"on_sale",
+    photo:"",
+    clearPhoto:false,
+    investments:(car.investments||[]).map(o=>({id:o.id,amount:money(o.amount_c),date:o.date||"",comment:o.comment||"",del:false})),
+    expenses:(car.expenses||[]).map(o=>({id:o.id,amount:money(o.amount_c),date:o.date||"",comment:o.comment||"",category:o.category||"",del:false}))
+  };
+  render();
+  setTimeout(()=>{const el=document.getElementById("ce-"+car.id); if(el) el.scrollIntoView({block:"center"});},30);
+}
+function carEditHtml(car){
+  const f=S.carEdit, sold=f.status==="sold";
+  const preview = f.photo ? f.photo : (!f.clearPhoto && photoSrc(car,0));
+  const opRow=(kind,o,i)=>`<div class="box" style="margin:8px 0 0;padding:10px;${o.del?"opacity:.45":""}">
+    <div class="s" style="margin-bottom:6px">${kind==="investment"?"Вложение":"Расход"}${o.category?" · "+esc(o.category):""}</div>
+    <div class="erow"><div><label style="margin-top:0">Сумма, $</label><input class="inp" data-ek="${kind}" data-ei="${i}" data-ef="amount" inputmode="decimal" value="${esc(o.amount)}" ${o.del?"disabled":""}></div>
+    <div><label style="margin-top:0">Дата</label><input class="inp" type="date" data-ek="${kind}" data-ei="${i}" data-ef="date" value="${esc(o.date)}" ${o.del?"disabled":""}></div></div>
+    <label>Комментарий</label><input class="inp" data-ek="${kind}" data-ei="${i}" data-ef="comment" value="${esc(o.comment)}" ${o.del?"disabled":""}>
+    <div class="erow-del"><button type="button" class="btn dng" style="width:auto;margin:8px 0 0;padding:8px 12px;font-size:13px" data-edel="${kind}:${i}">${o.del?"Вернуть":"Удалить запись"}</button></div>
+  </div>`;
+  const stOpts=[["on_sale","В продаже"],["off","Снято с продажи"],["sold","Продано"]].map(([k,l])=>`<option value="${k}" ${f.status===k?"selected":""}>${l}</option>`).join("");
+  return `<form class="box" id="ce-${car.id}" data-ceditform="${car.id}" style="margin:10px 0 0;border:1.5px solid var(--acc,#2f6df6)">
+    <div class="t1" style="margin-bottom:4px">Редактировать авто</div>
+    <label>Название</label><input class="inp" data-cf="title" value="${esc(f.title)}" maxlength="80">
+    <div class="erow"><div><label>Номер (№)</label><input class="inp" data-cf="number" value="${esc(f.number)}" maxlength="20"></div>
+      <div><label>Год</label><input class="inp" data-cf="year" inputmode="numeric" value="${esc(String(f.year||""))}" placeholder="необязательно"></div></div>
+    <label>Статус</label><select class="inp" data-cf="status" ${sold?"":""}>${stOpts}</select>
+    ${sold?'<div class="hint">Статус «Продано» меняется кнопками «Продан» / «Отменить продажу».</div>':""}
+    <label>Фото</label>
+    <div class="box" style="display:flex;gap:12px;align-items:center;margin:0">${preview?`<img src="${preview}" alt="" style="width:100px;height:100px;object-fit:cover;border-radius:12px">`:'<div class="ico" style="width:100px;height:100px;font-size:34px">🚗</div>'}
+      <div style="flex:1"><input type="file" accept="image/*" id="ce-photo" style="display:none"><button type="button" class="btn sec" id="ce-photo-b" style="margin:0">${preview?"Заменить фото":"Загрузить фото"}</button>
+      ${preview?'<button type="button" class="btn sec" id="ce-photo-x" style="margin:6px 0 0">Убрать</button>':'<div class="s" style="margin-top:6px">Без фото будет заглушка 🚗</div>'}</div></div>
+    <div class="s" style="margin:14px 0 0;font-weight:700">Вложения</div>
+    ${(f.investments||[]).map((o,i)=>opRow("investment",o,i)).join("")||'<div class="s">Вложений нет</div>'}
+    <div class="s" style="margin:14px 0 0;font-weight:700">Расходы</div>
+    ${(f.expenses||[]).map((o,i)=>opRow("expense",o,i)).join("")||'<div class="s">Расходов нет</div>'}
+    <button class="btn" type="submit">Сохранить</button><button class="btn sec" type="button" data-cecancel="1">Отмена</button>
+  </form>`;
 }
 function bindCarActions(){
+  bindLightbox();
+  document.querySelectorAll("[data-cdet]").forEach(b=>b.onclick=()=>{
+    S.openDetails=S.openDetails||{}; const id=+b.dataset.cdet; S.openDetails[id]=!S.openDetails[id]; render();
+  });
+  document.querySelectorAll("[data-cedit]").forEach(b=>b.onclick=()=>openCarEdit(b.dataset.cedit));
+  const efm=document.querySelector("[data-ceditform]");
+  if (efm && S.carEdit){
+    const f=S.carEdit;
+    efm.querySelectorAll("[data-cf]").forEach(el=>{ el.oninput=el.onchange=()=>{ f[el.dataset.cf]=el.value; }; });
+    efm.querySelectorAll("[data-ef]").forEach(el=>{
+      el.oninput=()=>{ const arr=f[el.dataset.ek+"s"]; if(arr&&arr[el.dataset.ei]) arr[el.dataset.ei][el.dataset.ef]=el.value; };
+    });
+    efm.querySelectorAll("[data-edel]").forEach(b=>b.onclick=()=>{
+      const [kind,i]=b.dataset.edel.split(":"); const arr=f[kind+"s"]; if(arr&&arr[+i]){ arr[+i].del=!arr[+i].del; render(); setTimeout(()=>{const el=document.getElementById("ce-"+f.id); if(el) el.scrollIntoView({block:"center"});},10); }
+    });
+    const pf=$("#ce-photo"), pb=$("#ce-photo-b"), px=$("#ce-photo-x");
+    if(pb&&pf){ pb.onclick=()=>pf.click(); pf.onchange=()=>{ const file=pf.files&&pf.files[0]; if(file) resizePhoto(file).then(u=>{f.photo=u; f.clearPhoto=false; render(); setTimeout(()=>{const el=document.getElementById("ce-"+f.id); if(el) el.scrollIntoView({block:"center"});},10);}).catch(()=>toast("Не удалось прочитать фото")); }; }
+    if(px) px.onclick=()=>{ f.photo=""; f.clearPhoto=true; render(); };
+    const cancel=efm.querySelector("[data-cecancel]"); if(cancel) cancel.onclick=()=>{S.carEdit=null; render();};
+    efm.onsubmit=async ev=>{
+      ev.preventDefault();
+      if (!f.title.trim()) return toast("Укажите название");
+      if (f.status==="sold" && (admCar(f.id)||{}).status!=="sold") return toast("Чтобы отметить авто проданным, используйте кнопку «Продан»");
+      if (f.status!=="sold" && (admCar(f.id)||{}).status==="sold") return toast("Сначала отмените продажу");
+      const pack=(rows,kind)=>rows.filter(o=>!o.del).map(o=>({id:o.id,amount:o.amount,date:o.date,comment:o.comment, ...(kind==="expense"?{category:o.category}:{})}));
+      const del=[...f.investments.filter(o=>o.del).map(o=>({kind:"investment",id:o.id})), ...f.expenses.filter(o=>o.del).map(o=>({kind:"expense",id:o.id}))];
+      const body={car_id:f.id, title:f.title, year:f.year, number:f.number, status:f.status,
+        photo:f.photo||"", clear_photo:!!f.clearPhoto && !f.photo,
+        investments:pack(f.investments,"investment"), expenses:pack(f.expenses,"expense"), delete_ops:del};
+      const ok=await act("car_update", body);
+      if (ok){ S.carEdit=null; render(); }
+    };
+  }
   document.querySelectorAll("[data-cdel]").forEach(b=>b.onclick=()=>{
     const car=admCar(b.dataset.cdel);
     confirmDo(`Удалить «${car?car.title:"авто"}» из кабинета? Вложения и расходы по нему уйдут в архив, каталог не изменится.`,
@@ -683,17 +828,24 @@ function carPeople(c){
   const sum=rows.filter(i=>i.inv_c>0).map(i=>`<b>${esc(i.name)} ${usd(i.inv_c)}</b>${i.charged_c?` <span class="s">(вложение ${usdN(i.own_inv_c)} + расход ${usdN(i.charged_c)})</span>`:""}`).join(" · ");
   const invs=(c.investments||[]).map(o=>`<div class="line"><div class="s">${fdate(o.date)} · <b style="color:var(--tx,#111)">${esc(nm(o.tg_id))}</b> · вложение${o.comment?" · "+esc(o.comment):""}</div><div class="a">${usd(o.amount_c)}</div></div>`).join("");
   const exps=(c.expenses||[]).map(e=>`<div class="line"><div style="flex:1;min-width:0"><div class="s"><b style="color:var(--tx,#111)">${e.tg_id!=null?esc(nm(e.tg_id)):"общий"}</b> · ${fdate(e.date)}</div>${e.comment?`<div style="white-space:pre-wrap;word-break:break-word">${esc(e.comment)}</div>`:'<div class="s">без комментария</div>'}</div><div class="a">${usd(e.amount_c)}</div></div>`).join("");
+  const open=!!(S.openDetails&&S.openDetails[c.id]);
+  const details=`<div class="cdet">
+    <button type="button" class="cdet-h" data-cdet="${c.id}" aria-expanded="${open?"true":"false"}">
+      <span class="lab">${open?"Вклад по инвесторам, вложения и расходы":"Детали: инвесторы, вложения, расходы"}</span>
+      <span class="tog">${open?"▴ Свернуть":"▾ Развернуть"}</span>
+    </button>
+    ${open?`<div class="cdet-b">
+      ${sum?`<div class="box" style="margin:0 0 10px"><div class="s" style="margin-bottom:4px">Вклад по инвесторам</div><div style="line-height:1.5">${sum}</div></div>`:""}
+      <div class="s" style="margin:0 0 4px;font-weight:700">Вложения</div><div class="box" style="margin:0 0 10px">${invs||'<div class="s">Вложений нет</div>'}</div>
+      <div class="s" style="margin:0 0 4px;font-weight:700">Расходы по авто</div><div class="box" style="margin:0">${exps||'<div class="s">Расходов нет</div>'}</div>
+    </div>`:""}
+  </div>`;
   return `<div class="box" style="margin:10px 0 0"><div class="line"><div class="s">Вложения в авто</div><div class="a">${usd(c.total_inv_c)}</div></div><div class="line"><div class="s">+ Расходы</div><div class="a">${usd(c.total_exp_c)}</div></div><div class="line"><div><b>Полная стоимость авто</b></div><div class="a" style="font-size:17px">${usd(c.cost_c)}</div></div></div>
-    ${sum?`<div class="box" style="margin:10px 0 0"><div class="s" style="margin-bottom:4px">Вклад по инвесторам</div><div style="line-height:1.5">${sum}</div></div>`:""}
-    <div class="s" style="margin:12px 0 4px;font-weight:700">Вложения</div><div class="box" style="margin:0">${invs||'<div class="s">Вложений нет</div>'}</div>
-    <div class="s" style="margin:12px 0 4px;font-weight:700">Расходы по авто</div><div class="box" style="margin:0">${exps||'<div class="s">Расходов нет</div>'}</div>`;
+    ${details}`;
 }
 function invCarBlock(c){
-  const sold=c.status==="sold";
-  return `<div class="card"><div class="ph">${photo(c)}<span class="badge ${c.status}">${esc(c.status_text)}</span></div>
-    <div class="cb"><div class="t1">${esc(c.title)} <span class="y">${c.year||""} · №${c.id}</span></div>
-    ${sold?`<div class="pf ${c.my_profit_c<0?"neg":""}"><span>Заработок · вернулось в кассу ${usd(c.my_returned_c)}</span><span>${usd(c.my_profit_c,true)}</span></div>`:""}
-    <div class="s" style="margin-top:6px">Вклад инвестора: <b>${usd(c.my_inv_c)}</b>${c.my_charged_c?" (вложение "+usdN(c.my_own_inv_c)+" + расход "+usdN(c.my_charged_c)+")":""}</div>
+  return `<div class="card">${carHead(c,{contrib:true,soldbar:true})}
+    <div class="cb">
     ${carPeople(c)}
     ${carActions(c.id)}
     </div></div>`;
